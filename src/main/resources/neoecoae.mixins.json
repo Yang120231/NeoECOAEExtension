@@ -31,6 +31,7 @@
     "ae2.menu.GtoCraftingCpuMenuMixin",
     "ae2.menu.GtoStorageMenuSnapshotMixin",
     "ae2.menu.CraftingCpuMenuMixin",
+    "ae2.crafting.PatternsForKeyMixin",
     "ae2.menu.CraftingStatusMenuMixin",
     "ae2.menu.IOPortMenuMixin",
     "ae2.menu.MenuOpenerMixin",
