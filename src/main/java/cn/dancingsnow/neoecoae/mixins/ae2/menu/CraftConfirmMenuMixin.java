@@ -216,7 +216,7 @@ public class CraftConfirmMenuMixin implements ECOCraftConfirmMenuMode, CraftConf
         if (neoecoae$sentGraph == neoecoae$craftingGraph && neoecoae$sentCycles == neoecoae$cycleItems) {
             if (neoecoae$graphPending && !cn.dancingsnow.neoecoae.network.MenuDataTransport.busy(player,
                     cn.dancingsnow.neoecoae.network.MenuDataTransport.Channel.GRAPH)) {
-                neoecoae$sendReport(player, neoecoae$craftingGraph, true);
+                neoecoae$sendReport(player, neoecoae$craftingGraph, true, true);
                 neoecoae$graphPending = false;
             }
             return;
@@ -236,22 +236,26 @@ public class CraftConfirmMenuMixin implements ECOCraftConfirmMenuMode, CraftConf
             cn.dancingsnow.neoecoae.network.MenuDataTransport.Channel.GRAPH);
         // Keep the exact table on the critical path, then send graph details after those rows have been sent.
         // Both payloads describe the same displayed plan, including its submission revision.
-        neoecoae$graphPending = neoecoae$sendReport(player, neoecoae$craftingGraph.materialReport(), false);
+        var graph = neoecoae$craftingGraph;
+        boolean hasTopology = !graph.patterns().isEmpty() || !graph.edges().isEmpty() || !graph.cycleGroups().isEmpty();
+        neoecoae$graphPending = neoecoae$sendReport(player, hasTopology ? graph.materialReport() : graph,
+            !hasTopology, false) && hasTopology;
         neoecoae$sentGraph = neoecoae$craftingGraph;
         neoecoae$sentCycles = neoecoae$cycleItems;
     }
 
     @Unique
-    private boolean neoecoae$sendReport(ServerPlayer player, CraftingGraphSnapshot snapshot, boolean completeGraph) {
+    private boolean neoecoae$sendReport(ServerPlayer player, CraftingGraphSnapshot snapshot, boolean completeGraph,
+            boolean followUp) {
         try {
             cn.dancingsnow.neoecoae.network.CraftingReportStream.send(player,
                 neoecoae$diagnosticsVersion, completeGraph, snapshot, neoecoae$cycleItems);
             return true;
         } catch (RuntimeException error) {
-            neoecoae$reportSyncFailure = completeGraph ? 2 : 1;
+            neoecoae$reportSyncFailure = followUp ? 2 : 1;
             org.slf4j.LoggerFactory.getLogger("neoecoae").error(
                 "[craft-confirm] Failed to encode {} for revision {} (materials={}, patterns={}, edges={}, cycles={})",
-                completeGraph ? "crafting graph" : "material report", neoecoae$diagnosticsVersion,
+                followUp ? "crafting graph" : "material report", neoecoae$diagnosticsVersion,
                 snapshot.nodes().size(), snapshot.patterns().size(), snapshot.edges().size(),
                 snapshot.cycleGroups().size(), error);
             return false;
