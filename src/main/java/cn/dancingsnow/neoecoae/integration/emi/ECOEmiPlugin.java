@@ -1,5 +1,7 @@
 package cn.dancingsnow.neoecoae.integration.emi;
 
+import com.lowdragmc.lowdraglib.emi.ModularUIEmiHandlers;
+
 import cn.dancingsnow.neoecoae.NeoECOAE;
 import cn.dancingsnow.neoecoae.all.NEBlocks;
 import cn.dancingsnow.neoecoae.all.NEMultiBlocks;
@@ -59,6 +61,7 @@ public final class ECOEmiPlugin implements EmiPlugin {
      * also converted into the scaled logical space used by the retained element tree.
      */
     private static void registerRetainedScreen(EmiRegistry registry) {
+        registry.addDragDropHandler(RetainedUIGuiContainer.class, ModularUIEmiHandlers.DRAG_DROP_HANDLER::dropStack);
         registry.addStackProvider(RetainedUIGuiContainer.class, (screen, x, y) -> {
             var main = screen.modularUI.mainGroup;
             // EMI passes logical coordinates for key presses (remembered from the scaled render call)
