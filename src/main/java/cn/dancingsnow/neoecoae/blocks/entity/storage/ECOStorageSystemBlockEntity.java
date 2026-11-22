@@ -313,7 +313,8 @@ public class ECOStorageSystemBlockEntity extends NEBlockEntity<NEStorageCluster,
         ), this::getTier, this::getBlockState);
         actionUI.addTo(root, MultiblockBuildUI.create(this, holder.player));
         root.addChild(cellPriorityWindow.window());
-        return ECOModularUI.create(root, holder.player);
+        return ECOModularUI.create(root, holder.player,
+            (stack, simulate) -> StorageCellUiInsertion.quickMove(this, holder.player, stack, simulate));
     }
 
     public List<ECODriveBlockEntity> getStorageUiDrives() {

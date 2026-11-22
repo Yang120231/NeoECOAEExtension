@@ -5,6 +5,7 @@ import cn.dancingsnow.neoecoae.api.IECOTier;
 import java.util.function.Supplier;
 import cn.dancingsnow.neoecoae.api.storage.IBasicECOCellItem;
 import cn.dancingsnow.neoecoae.gui.common.HostPanelTier;
+import cn.dancingsnow.neoecoae.gui.common.ShiftQuickMove;
 import cn.dancingsnow.neoecoae.gui.theme.NETextures;
 import cn.dancingsnow.neoecoae.platform.ui.runtime.gui.ui.UIElement;
 import cn.dancingsnow.neoecoae.platform.ui.runtime.gui.ui.elements.ItemSlot;
@@ -28,20 +29,19 @@ final class StorageCellGrid extends UIElement {
     private final StoragePanelSync sync;
     private final int columns;
     private final Supplier<IECOTier> panelTier;
+    private final ShiftQuickMove extractionDrag;
     private final RPCEmitter extraction;
     private final RPCEmitter insertion;
     private final RPCEmitter ejection;
     private final StorageCellActionsPopup actionsPopup;
     private boolean interacting;
 
-    StorageCellGrid(StoragePanelSync sync, int columns, StorageHostUI.Config config) {
-        this(sync, columns, config, () -> null);
-    }
-
-    StorageCellGrid(StoragePanelSync sync, int columns, StorageHostUI.Config config, Supplier<IECOTier> panelTier) {
+    StorageCellGrid(StoragePanelSync sync, int columns, StorageHostUI.Config config, Supplier<IECOTier> panelTier,
+        ShiftQuickMove extractionDrag) {
         this.sync = sync;
         this.panelTier = panelTier;
         this.columns = columns;
+        this.extractionDrag = extractionDrag;
         extraction = addRPCEvent(RPCEventBuilder.simple(BlockPos.class, UUID.class, Boolean.class, Boolean.class,
             (position, expected, shift) -> isOpenMenu(config) && config.cellExtractor().extract(position, expected, shift)));
         insertion = addRPCEvent(RPCEventBuilder.simple(BlockPos.class, ItemStack.class, Boolean.class,
@@ -120,6 +120,7 @@ final class StorageCellGrid extends UIElement {
                 .top(index / columns * 18).width(16).height(16).paddingAll(0));
             style(style -> style.backgroundTexture(IGuiTexture.EMPTY).overflowVisible(true));
             slotStyle(style -> style.hoverOverlay(NETextures.AE2_SLOT_HIGHLIGHT));
+            extractionDrag.addSlot(this, this::quickExtract);
         }
 
         @Override public ItemStack getValue() { return cell(index).stack(); }
@@ -132,6 +133,10 @@ final class StorageCellGrid extends UIElement {
             if (event.button != 0 && event.button != 1 || interacting) return;
             var cell = cell(index);
             if (cell.position() == null) return;
+            if (event.button == 0 && extractionDrag.begin(this, event)) {
+                quickExtract();
+                return;
+            }
             if (event.button == 1 && !cell.stack().isEmpty() && cell.interactionId() != null) {
                 openActionsPopup(cell, index, event);
                 return;
@@ -155,6 +160,14 @@ final class StorageCellGrid extends UIElement {
         public List<Component> getFullTooltipTexts(boolean withItemTooltips) {
             if (actionsPopup.isOpen()) return List.of();
             return tooltip(index);
+        }
+
+        private void quickExtract() {
+            var cell = cell(index);
+            if (!interacting && !actionsPopup.isOpen() && cell.position() != null
+                && cell.interactionId() != null && !cell.stack().isEmpty()) {
+                extraction.send(ignored -> {}, cell.position(), cell.interactionId(), true);
+            }
         }
 
         @Override

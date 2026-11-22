@@ -13,7 +13,11 @@ public final class ECOModularUI {
     private ECOModularUI() {}
 
     public static ModularUI create(UIElement root, Player player) {
+        return create(root, player, (stack, simulate) -> stack);
+    }
+
+    public static ModularUI create(UIElement root, Player player, ModularUI.HostQuickMove hostQuickMove) {
         return new ModularUI(UI.of(root,
-            List.of(StylesheetManager.INSTANCE.getStylesheetSafe(NEStyleSheets.ECO))), player);
+            List.of(StylesheetManager.INSTANCE.getStylesheetSafe(NEStyleSheets.ECO))), player, hostQuickMove);
     }
 }
