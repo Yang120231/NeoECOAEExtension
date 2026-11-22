@@ -1,5 +1,6 @@
 package cn.dancingsnow.neoecoae.blocks.entity.computation;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
@@ -17,17 +18,27 @@ final class ComputationCellUi {
         ItemStack carried = menu.getCarried();
         if (!ItemStack.matches(expected, carried)) return false;
         ECOComputationDriveBlockEntity drive = findDrive(host, position);
-        if (drive == null || drive.getCellStack() != null && !drive.getCellStack().isEmpty()
-            || !drive.canExtractCell() || !drive.isItemValid(carried)) return false;
-
-        ItemStack installed = carried.copyWithCount(1);
-        drive.setCellStack(installed);
-        // The real setter retains this reference; a rejected installation must not consume the cursor item.
-        if (drive.getCellStack() != installed) return false;
+        if (drive == null || drive.getItemHandler().insertItem(0, carried, false).getCount() >= carried.getCount()) {
+            return false;
+        }
         carried.shrink(1);
         if (carried.isEmpty()) menu.setCarried(ItemStack.EMPTY);
         menu.broadcastChanges();
         return true;
+    }
+
+    static ItemStack quickMove(ECOComputationSystemBlockEntity host, Player player, ItemStack stack, boolean simulate) {
+        var cluster = host.getCluster();
+        if (player.level().isClientSide || stack.isEmpty() || cluster == null || !host.isFormed()
+            || !host.canPlayerInteract(player)) return stack;
+        for (var row : List.of(cluster.getUpperDrives(), cluster.getLowerDrives())) {
+            for (var drive : ComputationDriveLayout.nearest(row, host.getBlockPos())) {
+                if (drive.isRemoved()) continue;
+                stack = drive.getItemHandler().insertItem(0, stack, simulate);
+                if (stack.isEmpty()) return stack;
+            }
+        }
+        return stack;
     }
 
     static boolean extract(ECOComputationSystemBlockEntity host, Player player, BlockPos position,

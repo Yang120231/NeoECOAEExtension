@@ -43,6 +43,7 @@
     "ae2.storage.StorageBusInventoryMixin",
     "ae2.storage.StoredEnergyAmountMixin",
     "ldlib.AsyncThreadDataMixin",
+    "ldlib.ModularUIContainerQuickMoveMixin",
     "minecraft.LightningBoltMixin",
     "minecraft.ServerPlayerRemoteMachineReachMixin",
     "minecraft.RecipeManagerAccessor",
