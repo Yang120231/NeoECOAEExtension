@@ -31,6 +31,8 @@ public final class ECOMixinLoadConfig implements IMixinConfigPlugin {
         Map.entry("thunderbolt.", List.of("thunderbolt")),
         Map.entry("jei.client.", List.of("jei"))
     );
+    private static final Set<String> GRAVITY_ORDER_VERSIONS = Set.of("21.0.0.5-beta", "21.0.0.6-beta", "21.0.0.6-beta-fix", "21.0.0.6-beta-fix2", "21.0.0.6-beta-fix3");
+    private static final Set<String> AE2LT_GRAVITY_VERSIONS = Set.of("2.1.4-beta3", "2.1.5");
     private static final Set<String> AE2_FAST_PATH_VERSIONS = Set.of("19.2.17", "19.2.18", "19.2.19", "19.2.20");
     private static final Set<String> AE2_VERSION_CHECKED = Set.of(
         "ae2.accessor.PrecisePriorityListAccessor",
@@ -45,6 +47,13 @@ public final class ECOMixinLoadConfig implements IMixinConfigPlugin {
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
         String mixin = mixinClassName.substring(MIXIN_PACKAGE.length());
+        if (mixin.equals("ae2_gvt.GravityFactoryPatternMixin") || mixin.equals("ae2lt.Ae2LtGravityFactoryMixin")) {
+            var mods = LoadingModList.get();
+            if (mods == null || mods.getMods().stream().noneMatch(mod -> mod.getModId().equals("ae2_gvt")
+                    && GRAVITY_ORDER_VERSIONS.contains(mod.getVersion().toString()))) return false;
+            if (mixin.startsWith("ae2lt.") && mods.getMods().stream().noneMatch(mod -> mod.getModId().equals("ae2lt")
+                    && AE2LT_GRAVITY_VERSIONS.contains(mod.getVersion().toString()))) return false;
+        }
         if (mixin.startsWith("mmcr.")) {
             var mods = LoadingModList.get();
             return mods != null && mods.getMods().stream().anyMatch(mod -> mod.getModId().equals("mmcr")

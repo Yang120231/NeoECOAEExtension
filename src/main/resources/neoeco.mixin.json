@@ -79,6 +79,8 @@
     "ae2omnicells.AEUniversalCellInventoryMixin",
     "ae2omnicells.IAEUniversalCellMixin",
     "ae2omnicells.OmniWasteCellRecognitionMixin",
+    "ae2_gvt.GravityFactoryPatternMixin",
+    "ae2lt.Ae2LtGravityFactoryMixin",
     "ae2lt.Ae2LtTimeWheelCraftingCpuLogicMixin",
     "thunderbolt.ECOThunderboltWorkstationProviderMixin",
     "ae2lt.Ae2LtIOPortBlockEntityMixin",

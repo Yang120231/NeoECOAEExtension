@@ -51,7 +51,8 @@ public final class ECOBatchMaterializer {
         }
     }
 
-    private static KeyCounter[] scaleCounters(KeyCounter[] counters, long count) {
+    /** Fresh per-slot totals for an atomic linear submission; never mutates the single-copy holders. */
+    public static KeyCounter[] scaleCounters(KeyCounter[] counters, long count) {
         KeyCounter[] result = new KeyCounter[counters.length];
         for (int i = 0; i < counters.length; i++) result[i] = scaleCounter(counters[i], count);
         return result;
