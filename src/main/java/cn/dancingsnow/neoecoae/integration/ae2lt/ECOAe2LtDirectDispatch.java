@@ -295,6 +295,8 @@ public final class ECOAe2LtDirectDispatch {
                 if (chunk.reason == StopReason.TARGET_UNAVAILABLE) reason = StopReason.TARGET_UNAVAILABLE;
                 else if (chunk.reason == StopReason.CAPACITY && reason != StopReason.TARGET_UNAVAILABLE) {
                     reason = StopReason.CAPACITY;
+                } else if (chunk.reason == StopReason.SINGLE_COPY_TRANSPORT && reason == StopReason.NONE) {
+                    reason = targetCount == 1 ? StopReason.SINGLE_COPY_TRANSPORT : StopReason.TRANSPORT_LIMIT;
                 } else if (chunk.reason == StopReason.TRANSPORT_LIMIT && reason == StopReason.NONE) {
                     reason = StopReason.TRANSPORT_LIMIT;
                 }
@@ -303,6 +305,7 @@ public final class ECOAe2LtDirectDispatch {
             // Old buffers can still pause this visit without erasing that proof.
             if (accepted == copies && inserted == copies && reason != StopReason.BUFFERED
                     && reason != StopReason.RESOURCES) reason = drained() ? StopReason.NONE : StopReason.BUFFERED;
+            if (reason == StopReason.SINGLE_COPY_TRANSPORT && !drained()) reason = StopReason.BUFFERED;
             return receipt(accepted, inserted, reason);
         }
 
@@ -370,7 +373,8 @@ public final class ECOAe2LtDirectDispatch {
             }
             a.before.invoke(a.autoReturn.get(logic), target.level, target.address);
             // A machine lacking a counted transport can only own one physical transaction.
-            if (!(boolean) a.supportsBatch.invoke(target.address, target.level, pattern)) count = 1;
+            boolean singleOnly = !(boolean) a.supportsBatch.invoke(target.address, target.level, pattern);
+            if (singleOnly) count = 1;
             else if (!unbounded(target, pattern, prototype)) count = (int) Math.min(count, finiteTargetLimit);
             a.setBypass.invoke(null, true);
             try {
@@ -381,7 +385,8 @@ public final class ECOAe2LtDirectDispatch {
                 StopReason reason = (boolean) a.abort.invoke(receipt) ? StopReason.RESOURCES
                         : accepted < count ? StopReason.CAPACITY
                         : !inserted ? StopReason.BUFFERED
-                        : count < copies ? StopReason.TRANSPORT_LIMIT : StopReason.NONE;
+                        : count == copies ? StopReason.NONE
+                        : singleOnly ? StopReason.SINGLE_COPY_TRANSPORT : StopReason.TRANSPORT_LIMIT;
                 var chunk = new Chunk(count, accepted, inserted, reason);
                 if (chunk.valid() && accepted > 0) {
                     if (transport instanceof NormalAccess normal) {

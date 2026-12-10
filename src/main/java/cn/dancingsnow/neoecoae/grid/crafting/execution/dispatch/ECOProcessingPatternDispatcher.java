@@ -581,6 +581,7 @@ final class ECOProcessingPatternDispatcher {
             /** A declared bound needs settlement, never capacity proofs or smaller retry probes. */
             boolean recordDeclared(long offered, ECOBatchAdmission admission, long currentTick) {
                 owned += admission.acceptedCrafts();
+                if (admission.canRepeatSingle()) return true;
                 if (admission.fullyInsertedCrafts() != offered || !admission.canContinue()) {
                     pause(currentTick);
                     return false;
@@ -604,6 +605,11 @@ final class ECOProcessingPatternDispatcher {
                     probed = true;
                     // Never sum separate submissions into a fabricated large-batch proof.
                     remembered = Math.max(remembered, inserted);
+                }
+                if (admission.canRepeatSingle()) {
+                    // Not a full slot or an overflow: the next physical call still costs one ordinary batch attempt.
+                    next = 1;
+                    return true;
                 }
                 if (growthAttempt && capacityFailure && inserted != offered) {
                     nextProbeTick = currentTick + probeInterval;
