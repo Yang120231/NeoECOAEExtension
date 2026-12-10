@@ -98,6 +98,7 @@
     "jei.client.RecipeLayoutMixin",
     "jei.client.MultiblockRecipesGuiMixin",
     "jei.client.RecipeLayoutBuilderMixin",
+    "jei.client.WorkstationIngredientDecorationsMixin",
     "minecraft.client.accessor.MenuScreensAccessor",
     "ae2.client.AEBaseScreenGrayToolbarMixin",
     "ae2.client.CellWorkbenchScreenMixin",
