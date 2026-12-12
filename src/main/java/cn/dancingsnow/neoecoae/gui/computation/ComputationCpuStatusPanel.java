@@ -1324,8 +1324,7 @@ final class ComputationCpuStatusPanel extends BindableValue<CompoundTag> {
             if (active) cpu.getLogic().refreshProcessingProgress();
             int serial = selection.selectedSerial();
             boolean reset = processingReset || processingSentSerial != serial;
-            if (!reset && processingCached != null && tick >= processingSyncTick
-                && tick - processingSyncTick < STATUS_SYNC_INTERVAL) return processingCached;
+            if (!reset && processingCached != null && tick == processingSyncTick) return processingCached;
             processingSyncTick = tick;
             Map<AEKey, ECOProcessingProgress> next = new LinkedHashMap<>();
             if (active) {
@@ -1333,7 +1332,7 @@ final class ComputationCpuStatusPanel extends BindableValue<CompoundTag> {
                     if (item.active().signum() <= 0) continue;
                     var progress = cpu.getLogic().getProcessingProgress(item.key());
                     if (progress == null || (progress.machineCount() == 0 && !progress.refreshing())) continue;
-                    var status = progress.forStatusSync().page(item.key().equals(processingDetailKey) ? processingDetailPage : -1);
+                    var status = progress.page(item.key().equals(processingDetailKey) ? processingDetailPage : -1);
                     // A long cycle need not send sub-percent float changes; hovered machine counters stay exact.
                     float percent = Math.round(status.progress() * 100) / 100.0F;
                     if (percent != status.progress()) status = new ECOProcessingProgress(percent, status.hasProgress(),

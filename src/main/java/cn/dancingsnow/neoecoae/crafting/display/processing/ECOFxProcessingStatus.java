@@ -39,8 +39,7 @@ public final class ECOFxProcessingStatus implements ECOProcessingStatusReader {
             lanes.add(ECOProcessingSamples.cycle(worker, context.output().getId().toString(),
                 done, duration, thread.craftCount(), state, reason));
         }
-        return lanes.isEmpty() ? Observation.EMPTY : Observation.sample(ECOProcessingSamples.combine(worker, lanes,
-            Component.translatable("gui.neoecoae.processing.association.job")));
+        return lanes.isEmpty() ? Observation.EMPTY : Observation.sample(ECOProcessingSamples.combine(worker, lanes));
     }
 
     /** Whole ticks needed to advance {@code units} of progress at {@code perTick} units per tick. */

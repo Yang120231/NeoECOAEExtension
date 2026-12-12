@@ -31,7 +31,7 @@ import org.slf4j.LoggerFactory;
 /** Destination records survive reload; all live progress is read-only and refreshed only by an open view. */
 public final class ECOProcessingMonitor implements ECOCraftingJobAttachment {
     private static final ResourceLocation ID = new ResourceLocation("neoecoae", "processing_monitor");
-    static final int READS_PER_CPU_TICK = 32, READS_PER_SERVER_TICK = 256, REFRESH_INTERVAL = 10;
+    static final int READS_PER_CPU_TICK = 32, READS_PER_SERVER_TICK = 256;
     private static final Map<MinecraftServer, Budget> SERVER_BUDGETS = new WeakHashMap<>();
     private final Map<AEKey, LinkedHashSet<Target>> targets = new Object2ObjectLinkedOpenHashMap<>();
     private final Map<AEKey, Survey> surveys = new Object2ObjectLinkedOpenHashMap<>();
@@ -145,7 +145,7 @@ public final class ECOProcessingMonitor implements ECOCraftingJobAttachment {
                     survey.machineTargets = survey.scan.machineTargets();
                     survey.published = ECOProcessingProgress.summarize(survey.scan.machines());
                     survey.scan = null;
-                    survey.nextTick = tick + REFRESH_INTERVAL;
+                    survey.nextTick = tick + 1;
                 } else {
                     pending.addLast(survey);
                     survey.queued = true;

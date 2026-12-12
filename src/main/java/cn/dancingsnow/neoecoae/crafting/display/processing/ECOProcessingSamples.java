@@ -20,11 +20,11 @@ public final class ECOProcessingSamples {
             progress, duration, parallel, state, reason);
     }
 
-    public static Machine combine(BlockEntity machine, List<Machine> lanes, Component association) {
+    public static Machine combine(BlockEntity machine, List<Machine> lanes) {
         double work = 0, done = 0;
         long parallel = 0;
         boolean running = false, waiting = false, paused = false;
-        Component reason = association;
+        Component reason = Component.empty();
         for (var lane : lanes) {
             double weight = Math.max(1, lane.parallel());
             work += lane.durationTicks() * weight;
@@ -33,7 +33,7 @@ public final class ECOProcessingSamples {
             running |= lane.state() == State.RUNNING;
             waiting |= lane.state() == State.WAITING;
             paused |= lane.state() == State.PAUSED;
-            if (!lane.reason().getString().isEmpty()) reason = lane.reason().copy().append(" ").append(association);
+            if (!lane.reason().getString().isEmpty()) reason = lane.reason();
         }
         State state = waiting ? State.WAITING : running ? State.RUNNING : paused ? State.PAUSED : State.QUEUED;
         int duration = work > 0 ? (int) Math.min(Integer.MAX_VALUE, Math.ceil(work / Math.max(1, parallel))) : 0;
