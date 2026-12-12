@@ -13,8 +13,10 @@ final class PlannerCounter implements Iterable<Map.Entry<AEKey, PlannerAmount>> 
     private final Map<AEKey, PlannerAmount> values = new Object2ObjectLinkedOpenHashMap<>();
     private final java.util.Set<AEKey> unbounded = new java.util.LinkedHashSet<>();
 
+    static final PlannerAmount UNBOUNDED_MARKER = PlannerAmount.of(Long.MAX_VALUE);
+
     void setUnbounded(AEKey key) {
-        values.put(key, PlannerAmount.of(Long.MAX_VALUE));
+        values.put(key, UNBOUNDED_MARKER);
         unbounded.add(key);
     }
 
