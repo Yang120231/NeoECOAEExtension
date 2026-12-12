@@ -713,7 +713,7 @@ public class CraftConfirmMenuMixin implements ECOCraftConfirmMenuMode, CraftConf
                     neoecoae$planningDiagnostic = neoecoae$planningDiagnostic.substring(0, 4096);
                 }
             }
-            CraftingGraphSnapshot snapshot = CraftingGraphSnapshotFactory.create(planningResult);
+            CraftingGraphSnapshot snapshot = CraftingGraphSnapshotFactory.create(planningResult, getGrid() == null ? null : getGrid().getCraftingService());
             neoecoae$craftingGraph = snapshot;
             LinkedHashMap<AEKey, ECOCycleItemList.Entry> cycleItems = new LinkedHashMap<>();
             for (var cycle : snapshot.cycleGroups()) {

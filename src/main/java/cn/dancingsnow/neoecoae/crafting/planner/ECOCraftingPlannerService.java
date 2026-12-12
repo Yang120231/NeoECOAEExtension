@@ -261,6 +261,7 @@ public final class ECOCraftingPlannerService {
             result.setExactPatternTimes(solved.state().plannerPatternTimes());
             result.setExactMaterials(solved.state().usedAmounts(), solved.state().emittedAmounts(),
                 solved.state().missingAmounts());
+            result.setToolUsage(solved.state().toolUsage());
             result.setFuzzyPlanningItemIds(fuzzyPlanningItemIds);
             long executionStarted = ECOPlanningStageLogger.start();
             String error = result.status() == PlanningStatus.SUCCESS ? result.executionPlanError()

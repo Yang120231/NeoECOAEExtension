@@ -1337,5 +1337,9 @@
   "gui.neoecoae.workstation.power_priority.peak": "峰值使用（最近一秒）",
   "gui.neoecoae.smart_cooling.title": "智能冷卻控制器",
   "block.neoecoae.large_integrated_working_station_smart_cooling_module": "大型集成工作站智能冷卻控制器",
-  "neoecoae.configuration.smartCoolingRefillThresholdPercent": "智能冷卻補液閾值"
+  "neoecoae.configuration.smartCoolingRefillThresholdPercent": "智能冷卻補液閾值",
+  "gui.neoecoae.crafting_report.tool_uses": "佔用 %s 個，使用 %s 次",
+  "gui.neoecoae.crafting_report.tool_short": "還差 %s 次可用次數",
+  "gui.neoecoae.crafting_report.tool_count": "使用 %s 次",
+  "gui.neoecoae.crafting_report.tool_held": "佔用：%s"
 }
