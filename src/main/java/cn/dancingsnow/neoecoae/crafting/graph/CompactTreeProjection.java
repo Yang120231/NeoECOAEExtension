@@ -4,6 +4,7 @@ import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectLinkedOpenHashMap;
 import cn.dancingsnow.neoecoae.crafting.planner.snapshot.CraftingGraphSnapshot;
+import cn.dancingsnow.neoecoae.crafting.amount.PlannerAmount;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -50,7 +51,30 @@ public final class CompactTreeProjection {
         int rootId = addVisibleNode(source, source.rootId(), -1, rootPath, 0, false, nodes, treeNodes);
         expand(source, source.rootId(), rootId, rootPath, 0, depthLimit, false, dependencies,
             expandedPaths, fullyExpandedPaths, collapsedPaths, emittedSources, ids, nodes, treeNodes, links);
+        Set<Integer> sharedBatchMaterials = sharedBatchMaterials(source, emittedSources);
+        if (!sharedBatchMaterials.isEmpty()) {
+            treeNodes.replaceAll((id, node) -> sharedBatchMaterials.contains(node.sourceId())
+                ? node.withSharedBatch() : node);
+        }
         return ClientCraftingGraph.compact(source, nodes, links, treeNodes, rootId);
+    }
+
+    private static Set<Integer> sharedBatchMaterials(ClientCraftingGraph source, Set<Integer> emittedSources) {
+        Map<Integer, Integer> firstOutput = new HashMap<>();
+        Set<Integer> shared = new HashSet<>();
+        for (var link : source.links()) {
+            if (!link.selected() || link.kind() != CraftingGraphSnapshot.EdgeKind.PATTERN_OUTPUT
+                    && link.kind() != CraftingGraphSnapshot.EdgeKind.BYPRODUCT
+                    || !emittedSources.contains(link.fromId()) || link.plannerAmount().signum() <= 0) continue;
+            var pattern = source.nodes().get(link.toId()).pattern();
+            if (pattern == null || pattern.plannerFiringCount().signum() <= 0) continue;
+            Integer previous = firstOutput.putIfAbsent(pattern.patternNodeId(), link.fromId());
+            if (previous != null && previous != link.fromId()) {
+                shared.add(previous);
+                shared.add(link.fromId());
+            }
+        }
+        return shared;
     }
 
     /** Returns one stable source-id path, including root and target, for search auto-expansion. */
@@ -113,7 +137,7 @@ public final class CompactTreeProjection {
                 treeNodes.put(childId, new CompactTreeNode(childId, dependency.childId(), frame.parentId(), childPath,
                     childDepth, false, true, 0, 0, false,
                     childSource.kind() == ClientCraftingGraph.Kind.CYCLE_GROUP
-                        || childSource.kind() == ClientCraftingGraph.Kind.CYCLE_CLUSTER, false));
+                        || childSource.kind() == ClientCraftingGraph.Kind.CYCLE_CLUSTER, false, false));
             } else if (childHasChildren && (childDepth > depthLimit || collapsedPaths.contains(childPath)) && !childExpanded) {
                 CompactTreeNode summary = summarizeFolder(source, childId, dependency.childId(), frame.parentId(), childPath,
                     childDepth, dependencies);
@@ -157,7 +181,7 @@ public final class CompactTreeProjection {
         nodes.put(projectedId, copyNode(projectedId, sourceNode));
         treeNodes.put(projectedId, new CompactTreeNode(projectedId, sourceId, parentId, path, depth, folder, false,
             0, 0, false, sourceNode.kind() == ClientCraftingGraph.Kind.CYCLE_GROUP
-                || sourceNode.kind() == ClientCraftingGraph.Kind.CYCLE_CLUSTER, false));
+                || sourceNode.kind() == ClientCraftingGraph.Kind.CYCLE_CLUSTER, false, false));
         return projectedId;
     }
 
@@ -208,7 +232,7 @@ public final class CompactTreeProjection {
             }
         }
         return new CompactTreeNode(id, sourceId, parentId, path, depth, true, false, Math.max(0, count - 1),
-            maxDepth, missing, cycle, unsupported);
+            maxDepth, missing, cycle, unsupported, false);
     }
 
     private static Map<Integer, List<Dependency>> dependencies(ClientCraftingGraph source) {
@@ -230,17 +254,17 @@ public final class CompactTreeProjection {
                         if (hasSelected && !input.selected()) continue;
                         ClientCraftingGraph.Node child = source.nodes().get(input.toId());
                         if (child != null && child.kind() != ClientCraftingGraph.Kind.PATTERN) {
-                            children.add(new Dependency(child.id(), input.amount(), input.kind(),
+                            children.add(new Dependency(child.id(), input.plannerAmount(), input.kind(),
                                 link.selected() && input.selected(), input.materialNodeId()));
                         }
                     }
                 } else {
-                    children.add(new Dependency(target.id(), link.amount(), link.kind(), link.selected(),
+                    children.add(new Dependency(target.id(), link.plannerAmount(), link.kind(), link.selected(),
                         link.materialNodeId()));
                 }
             }
             children.sort(Comparator.comparing((Dependency value) -> label(source.nodes().get(value.childId())))
-                .thenComparingInt(Dependency::childId).thenComparingLong(Dependency::amount)
+                .thenComparingInt(Dependency::childId).thenComparing(Dependency::amount, PlannerAmount::compareTo)
                 .thenComparing(value -> value.kind().name()).thenComparingInt(Dependency::materialNodeId));
             LinkedHashSet<String> dedupe = new LinkedHashSet<>();
             children.removeIf(value -> !dedupe.add(value.childId() + ":" + value.amount() + ":" + value.kind()
@@ -258,7 +282,7 @@ public final class CompactTreeProjection {
         return parent + "/" + sourceId + ":" + ordinal;
     }
 
-    private record Dependency(int childId, long amount, CraftingGraphSnapshot.EdgeKind kind, boolean selected,
+    private record Dependency(int childId, PlannerAmount amount, CraftingGraphSnapshot.EdgeKind kind, boolean selected,
             int materialNodeId) {}
     private record PathFrame(int sourceId, String path, PathFrame parent) {}
 
