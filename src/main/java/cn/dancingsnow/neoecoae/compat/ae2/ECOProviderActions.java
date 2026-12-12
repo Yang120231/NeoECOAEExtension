@@ -1,6 +1,29 @@
 package cn.dancingsnow.neoecoae.compat.ae2;
 
+import appeng.api.implementations.blockentities.PatternContainerGroup;
+import appeng.api.networking.crafting.ICraftingService;
+import appeng.api.stacks.AEItemKey;
+import appeng.crafting.pattern.AECraftingPattern;
+import appeng.crafting.pattern.AESmithingTablePattern;
+import appeng.crafting.pattern.AEStonecuttingPattern;
+import appeng.helpers.patternprovider.PatternContainer;
+import appeng.helpers.patternprovider.PatternProviderLogic;
+import cn.dancingsnow.neoecoae.all.NEBlocks;
+import cn.dancingsnow.neoecoae.api.me.pattern.ECOPatternWrappers;
+import cn.dancingsnow.neoecoae.blocks.entity.LargeWorkstationPatternProvider;
+import java.util.IdentityHashMap;
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.Function;
+import net.minecraft.world.Nameable;
+import net.minecraft.world.item.Items;
+import org.jetbrains.annotations.Nullable;
 import appeng.api.crafting.IPatternDetails;
+import appeng.api.implementations.blockentities.ICraftingMachine;
+import appeng.api.networking.security.IActionSource;
+import appeng.helpers.patternprovider.PatternProviderTarget;
+import java.util.ArrayList;
+import net.minecraft.server.level.ServerLevel;
 import appeng.api.networking.crafting.ICraftingProvider;
 import appeng.helpers.patternprovider.PatternProviderLogicHost;
 import appeng.me.service.CraftingService;
@@ -18,19 +41,130 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
-/** User-triggered lookup of the current job's real providers; never scans neighbors or loads chunks. */
+/** User-triggered lookup of the current job's real providers; checks configured destinations without loading chunks. */
 public final class ECOProviderActions {
+    public static final String OPEN_ADJACENT_MACHINE = "neoecoae:open_adjacent_machine";
+
     private ECOProviderActions() {}
+
+    public interface MachineMenu {
+        void neoecoae$openAdjacentMachine();
+    }
+
+    public static List<Target> adjacentMachines(Object candidate) {
+        if (!(candidate instanceof PatternProviderLogicHost host)) return List.of();
+        var blockEntity = host.getBlockEntity();
+        if (blockEntity.isRemoved() || !(blockEntity.getLevel() instanceof ServerLevel level)
+                || !level.hasChunkAt(blockEntity.getBlockPos())) return List.of();
+        var targets = new ArrayList<Target>();
+        try {
+            for (var side : ((PatternProviderLogicAccessor) host.getLogic()).neoecoae$getActiveSides()) {
+                var pos = blockEntity.getBlockPos().relative(side);
+                if (!level.hasChunkAt(pos)) continue;
+                var machine = level.getBlockEntity(pos);
+                if (machine == null || machine.isRemoved() || machine instanceof PatternProviderLogicHost) continue;
+                var inputSide = side.getOpposite();
+                try {
+                    var craftingMachine = ICraftingMachine.of(level, pos, inputSide, machine);
+                    if ((craftingMachine != null && craftingMachine.acceptsPlans())
+                            || PatternProviderTarget.get(level, pos, machine, inputSide, IActionSource.empty()) != null) {
+                        targets.add(new Target(level.dimension().location(), pos));
+                    }
+                } catch (RuntimeException | LinkageError unsupported) {
+                    continue;
+                }
+            }
+        } catch (RuntimeException | LinkageError unsupported) {
+            return List.copyOf(targets);
+        }
+        return List.copyOf(targets);
+    }
 
     public static List<Source> find(List<IPatternDetails> patterns, CraftingService crafting) {
         var sources = new LinkedHashMap<String, Source>();
-        for (var pattern : patterns) for (var provider : crafting.getProviders(pattern)) {
+        for (var pattern : patterns) {
+            addProviders(sources, crafting, pattern);
+            var physical = ECOPatternWrappers.unwrap(pattern);
+            if (physical != null && physical != pattern) addProviders(sources, crafting, physical);
+        }
+        return List.copyOf(sources.values());
+    }
+
+    private static void addProviders(Map<String, Source> sources, CraftingService crafting, IPatternDetails pattern) {
+        for (var provider : crafting.getProviders(pattern)) {
             Source source;
             try { source = locate(provider); }
             catch (RuntimeException | LinkageError unsupported) { continue; }
             if (source != null) sources.putIfAbsent(source.id(), source);
         }
-        return List.copyOf(sources.values());
+    }
+
+    public static Function<IPatternDetails, @Nullable AEItemKey> workstationIcons(@Nullable ICraftingService service) {
+        var icons = new IdentityHashMap<ICraftingProvider, Optional<AEItemKey>>();
+        return pattern -> {
+            var physical = ECOPatternWrappers.unwrap(pattern);
+            if (physical == null) return null;
+            if (service instanceof CraftingService crafting) {
+                var icon = findWorkstation(crafting, pattern, icons);
+                if (icon == null && physical != pattern) icon = findWorkstation(crafting, physical, icons);
+                if (icon != null) return icon;
+            }
+            if (physical instanceof AECraftingPattern) return AEItemKey.of(Items.CRAFTING_TABLE);
+            if (physical instanceof AESmithingTablePattern) return AEItemKey.of(Items.SMITHING_TABLE);
+            if (physical instanceof AEStonecuttingPattern) return AEItemKey.of(Items.STONECUTTER);
+            return null;
+        };
+    }
+
+    public static @Nullable AEItemKey patternTypeIcon(IPatternDetails pattern) {
+        try {
+            var physical = ECOPatternWrappers.unwrap(pattern);
+            var definition = (physical == null ? pattern : physical).getDefinition();
+            return definition == null ? null : AEItemKey.of(definition.getItem());
+        } catch (RuntimeException | LinkageError unavailable) {
+            return null;
+        }
+    }
+
+    private static @Nullable AEItemKey findWorkstation(CraftingService crafting, IPatternDetails pattern,
+            Map<ICraftingProvider, Optional<AEItemKey>> icons) {
+        for (var provider : crafting.getProviders(pattern)) {
+            var icon = icons.computeIfAbsent(provider, ECOProviderActions::workstationIcon);
+            if (icon.isPresent()) return icon.get();
+        }
+        return null;
+    }
+
+    private static Optional<AEItemKey> workstationIcon(ICraftingProvider provider) {
+        try {
+            if (provider instanceof PatternContainer container)
+                return Optional.ofNullable(container.getTerminalGroup().icon());
+            if (!(provider instanceof PatternProviderLogic logic)) return Optional.empty();
+            var accessor = (PatternProviderLogicAccessor) logic;
+            var host = accessor.neoecoae$getHost();
+            var blockEntity = host.getBlockEntity();
+            var level = blockEntity.getLevel();
+            if (level == null) return Optional.empty();
+            if (logic instanceof LargeWorkstationPatternProvider) {
+                return Optional.ofNullable(AEItemKey.of(NEBlocks.INTEGRATED_WORKING_STATION.asStack()));
+            }
+            if (!(host instanceof Nameable nameable) || !nameable.hasCustomName()) {
+                var icon = logic.getTerminalGroup().icon();
+                return host.getTerminalIcon().equals(icon) ? Optional.empty() : Optional.ofNullable(icon);
+            }
+            AEItemKey machine = null;
+            for (var side : accessor.neoecoae$getActiveSides()) {
+                var pos = blockEntity.getBlockPos().relative(side);
+                if (!level.hasChunkAt(pos)) continue;
+                var group = PatternContainerGroup.fromMachine(level, pos, side.getOpposite());
+                if (group == null || group.icon() == null) continue;
+                if (machine != null && !machine.equals(group.icon())) return Optional.empty();
+                machine = group.icon();
+            }
+            return Optional.ofNullable(machine);
+        } catch (RuntimeException | LinkageError unavailable) {
+            return Optional.empty();
+        }
     }
 
     public static List<Source> findMachines(List<Target> targets, Level context) {
