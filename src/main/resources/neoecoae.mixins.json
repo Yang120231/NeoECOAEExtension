@@ -5,6 +5,7 @@
   "plugin": "cn.dancingsnow.neoecoae.platform.mixin.CraftingMenuPlanningMixinPlugin",
   "compatibilityLevel": "JAVA_17",
   "mixins": [
+    "ae2.menu.PatternProviderMenuMixin",
     "ae2.TooltipsByteUnitsMixin",
     "ae2.accessor.AECraftingPatternAccessor",
     "ae2.accessor.AEBaseMenuClientActionAccessor",
@@ -52,6 +53,7 @@
     "ae2.menu.CraftingStatusSuspensionMixin"
   ],
   "client": [
+    "ae2.client.PatternProviderScreenMixin",
     "client.ldlib.UIFactoryMixin",
     "client.accessor.MenuScreensAccessor",
     "client.ae2.AEBaseScreenGrayToolbarMixin",
