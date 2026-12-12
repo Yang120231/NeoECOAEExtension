@@ -94,7 +94,8 @@ dependencies {
         attributes { attribute(org.gradle.api.attributes.java.TargetJvmVersion.TARGET_JVM_VERSION_ATTRIBUTE, 21) }
     }
     modCompileOnly('maven.modrinth:embeddium:0.3.31+mc1.20.1') { transitive = false }
-    ['ae2', 'guideme', 'ldlib'].each { modImplementation pinned(it) }
+    modCompileOnly pinned('guideme')
+    ['ae2', 'ldlib'].each { modImplementation pinned(it) }
     // Like the pinned GTO AE2 fork, GTO runs on Java 21 while this addon's output targets Java 17.
     modImplementation(gtoLocalVersion ? "com.gto:gtocore-forge-1.20.1:${selectedGtoVersion}" : pinned('gtocore')) {
         transitive = false

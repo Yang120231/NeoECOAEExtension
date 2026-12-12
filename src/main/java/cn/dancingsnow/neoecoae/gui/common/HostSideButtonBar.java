@@ -135,7 +135,8 @@ public final class HostSideButtonBar {
     }
 
     private static UIElement create(Side side, List<? extends UIElement> elements, String texturePrefix) {
-        if (elements.isEmpty()) {
+        int elementCount = (int) elements.stream().filter(UIElement::isDisplayed).count();
+        if (elementCount == 0) {
             throw new IllegalArgumentException("HostSideButtonBar requires at least one element");
         }
         int barTop = side == Side.LEFT ? LEFT_BAR_TOP : RIGHT_BAR_TOP;
@@ -144,7 +145,7 @@ public final class HostSideButtonBar {
             layout.positionType(TaffyPosition.ABSOLUTE);
             layout.top(barTop);
             layout.width(WIDTH);
-            layout.height(heightFor(elements.size()));
+            layout.height(heightFor(elementCount));
             if (side == Side.LEFT) {
                 layout.left(LEFT_BAR_OFFSET);
             } else {
@@ -152,9 +153,13 @@ public final class HostSideButtonBar {
             }
         });
 
-        int elementCount = elements.size();
-        for (int index = 0; index < elementCount; index++) {
-            int segmentIndex = index;
+        int index = 0;
+        for (UIElement element : elements) {
+            if (!element.isDisplayed()) {
+                bar.addChild(new UIElement().setDisplay(false).addChild(element));
+                continue;
+            }
+            int segmentIndex = index++;
             int segmentTop = segmentTop(segmentIndex);
             int segmentHeight = segmentHeight(segmentIndex, elementCount);
             IGuiTexture segmentTexture = texture(segmentIndex, elementCount, texturePrefix);
@@ -165,7 +170,6 @@ public final class HostSideButtonBar {
                 layout.width(WIDTH);
                 layout.height(segmentHeight);
             }).style(style -> style.backgroundTexture(segmentTexture));
-            UIElement element = elements.get(segmentIndex);
             int elementTop = segmentIndex == 0 ? FIRST_BUTTON_TOP : OTHER_BUTTON_TOP;
             applyButtonStyle(element, elementTop);
             segment.addChild(element);

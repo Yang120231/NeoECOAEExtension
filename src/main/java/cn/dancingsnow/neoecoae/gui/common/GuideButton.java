@@ -11,6 +11,7 @@ import guideme.GuidesCommon;
 import guideme.PageAnchor;
 import net.minecraft.ChatFormatting;
 import net.minecraft.world.entity.player.Player;
+import net.minecraftforge.fml.ModList;
 
 import java.util.List;
 
@@ -23,8 +24,11 @@ public final class GuideButton {
         Button button = HostSideButtonBar.createButton()
             .noText()
             .addPostIcon(AETextures.icon(ECOIcon.HELP));
-        button.setOnServerClick(ignored -> GuidesCommon.openGuide(
-                player, AppEng.makeId("guide"), PageAnchor.parse(page)))
+        if (!ModList.get().isLoaded("guideme")) {
+            button.setDisplay(false);
+            return button;
+        }
+        button.setOnClick(ignored -> GuideME.open(player, page))
             .addEventListener(UIEvents.HOVER_TOOLTIPS, event -> event.hoverTooltips = new HoverTooltips(
                 List.of(
                     ButtonToolTips.OpenGuide.text().withStyle(neColor -> neColor.withColor(-1)),
@@ -33,5 +37,11 @@ public final class GuideButton {
                 null,
                 null));
         return button;
+    }
+
+    private static final class GuideME {
+        static void open(Player player, String page) {
+            GuidesCommon.openGuide(player, AppEng.makeId("guide"), PageAnchor.parse(page));
+        }
     }
 }

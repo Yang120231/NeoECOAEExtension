@@ -71,7 +71,7 @@ side="CLIENT"
 
 [[dependencies.neoecoae]]
 modId="guideme"
-mandatory=true
+mandatory=false
 versionRange="[20.1.14,20.2.0)"
 ordering="AFTER"
 side="BOTH"
