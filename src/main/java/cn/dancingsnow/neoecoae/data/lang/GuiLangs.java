@@ -4,6 +4,10 @@ import com.tterrag.registrate.providers.RegistrateLangProvider;
 
 public class GuiLangs {
     public static void accept(RegistrateLangProvider provider) {
+        provider.add("gui.neoecoae.crafting_graph.shared_batch", "Shares a crafting batch with another branch");
+        provider.add("gui.neoecoae.crafting_graph.summary.workstation_unknown", "Unknown");
+        provider.add("gui.neoecoae.crafting_graph.summary.workstation", "Machine / workstation / pattern: %s");
+        provider.add("gui.neoecoae.crafting_graph.toolbar.depth_input", "Scroll up or left click: +1. Scroll down or right click: -1. Middle click: enter a layer count; leave blank for all.");
         provider.add("gui.neoecoae.crafting_report.tool_uses", "Reserve %s, use %s times");
         provider.add("gui.neoecoae.crafting_report.tool_short", "Short %s uses");
         provider.add("gui.neoecoae.crafting_report.tool_count", "Use %s times");
@@ -877,8 +881,8 @@ public class GuiLangs {
         provider.add("gui.neoecoae.crafting_graph.toolbar.expand", "Expand");
         provider.add("gui.neoecoae.crafting_graph.toolbar.collapse", "Collapse");
         provider.add("gui.neoecoae.crafting_graph.toolbar.expand_all", "All");
-        provider.add("gui.neoecoae.crafting_graph.toolbar.depth", "Depth: %s");
-        provider.add("gui.neoecoae.crafting_graph.toolbar.depth_all", "Depth: All");
+        provider.add("gui.neoecoae.crafting_graph.toolbar.depth", "Expanded layers: %s");
+        provider.add("gui.neoecoae.crafting_graph.toolbar.depth_all", "Expanded layers: All");
         provider.add("gui.neoecoae.crafting_graph.toolbar.depth_four", "D4");
         provider.add("gui.neoecoae.crafting_graph.toolbar.fold_four", "Fold4");
         provider.add("gui.neoecoae.crafting_graph.toolbar.view_tree", "View: Tree");

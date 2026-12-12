@@ -859,8 +859,8 @@
   "gui.neoecoae.crafting_graph.toolbar.expand": "展开",
   "gui.neoecoae.crafting_graph.toolbar.collapse": "折叠",
   "gui.neoecoae.crafting_graph.toolbar.expand_all": "全部",
-  "gui.neoecoae.crafting_graph.toolbar.depth": "深度：%s",
-  "gui.neoecoae.crafting_graph.toolbar.depth_all": "深度：全部",
+  "gui.neoecoae.crafting_graph.toolbar.depth": "展开层数：%s",
+  "gui.neoecoae.crafting_graph.toolbar.depth_all": "展开层数：全部",
   "gui.neoecoae.crafting_graph.toolbar.depth_four": "深度4",
   "gui.neoecoae.crafting_graph.toolbar.fold_four": "折叠4",
   "gui.neoecoae.crafting_graph.toolbar.view_tree": "视图：树",
@@ -1444,5 +1444,9 @@
   "gui.neoecoae.crafting_report.tool_short": "还差 %s 次可用次数",
   "gui.neoecoae.crafting_report.tool_count": "使用 %s 次",
   "gui.neoecoae.crafting_report.tool_held": "占用：%s",
+  "gui.neoecoae.crafting_graph.toolbar.depth_input": "滚轮向上或左击增加一层，滚轮向下或右击减少一层，中键输入层数后按回车；留空为全部展开。",
+  "gui.neoecoae.crafting_graph.summary.workstation": "机器／工作台／样板：%s",
+  "gui.neoecoae.crafting_graph.summary.workstation_unknown": "未知",
+  "gui.neoecoae.crafting_graph.shared_batch": "与另一条分支共享同一合成批次",
   "gui.neoecoae.crafting_report.partial_shortage": "已列出已算出的缺料，其他路线尚未验证"
 }
