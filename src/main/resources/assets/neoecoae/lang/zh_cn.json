@@ -1436,6 +1436,7 @@
   "gui.neoecoae.workstation.card.energy": "耗能：%s AE/t",
   "gui.neoecoae.workstation.card.coolant_usage": "耗液：%s mB/t",
   "gui.neoecoae.workstation.card.smart_hint": "右键冷却模块调整设置",
+  "gui.neoecoae.workstation.interface_title": "工作站通讯方块",
   "gui.neoecoae.workstation.power_priority.peak": "峰值使用",
   "neoecoae.configuration.smartCoolingRefillThresholdPercent": "智能冷却补液阈值",
   "block.neoecoae.cryogenic_aluminum_alloy_casing": "超低温铝合金机械外壳",

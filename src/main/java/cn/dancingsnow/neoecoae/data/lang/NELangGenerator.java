@@ -15,6 +15,7 @@ public class NELangGenerator {
         provider.add("gui.neoecoae.smart_cooling.unformed", "Waiting for a formed workstation");
         provider.add("gui.neoecoae.smart_cooling.coolant_mode", "Coolant mode: pipe or ME supply");
         provider.add("gui.neoecoae.smart_cooling.title", "Smart Cooling Controller");
+        provider.add("gui.neoecoae.workstation.interface_title", "Workstation");
         provider.add("gui.neoecoae.workstation.power_priority.peak", "Peak usage (last second)");
         provider.add("gui.neoecoae.smart_cooling.subtitle", "Workstation Thermal Control");
         provider.add("gui.neoecoae.smart_cooling.badge.offline", "Offline");

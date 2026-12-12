@@ -1159,6 +1159,7 @@
   "gui.neoecoae.workstation.parallel_short": "Limit %s",
   "gui.neoecoae.workstation.parallel_used": "Current batch: %s",
   "gui.neoecoae.workstation.parallel_value": "Parallel: %s / %s",
+  "gui.neoecoae.workstation.interface_title": "Workstation",
   "gui.neoecoae.workstation.power_priority.peak": "Peak usage",
   "gui.neoecoae.workstation.preheat": "Preheating",
   "gui.neoecoae.workstation.preheat_energy": "Uses up to %s AE/t to heat the workstation.",
