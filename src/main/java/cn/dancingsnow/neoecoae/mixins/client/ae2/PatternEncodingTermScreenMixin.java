@@ -34,8 +34,10 @@ public class PatternEncodingTermScreenMixin<C extends PatternEncodingTermMenu> e
     public void init() {
         super.init();
         // Follow the mode tabs after AE2 resolves their positions, including on resize.
+        var previousModeTab = widgets.getWidgets().get("modeTabButton2");
         var lastModeTab = widgets.getWidgets().get("modeTabButton3");
+        int tabSpacing = lastModeTab.getY() - previousModeTab.getY();
         neoecoae$uploadButton.setX(lastModeTab.getX());
-        neoecoae$uploadButton.setY(lastModeTab.getY() + lastModeTab.getHeight());
+        neoecoae$uploadButton.setY(lastModeTab.getY() + tabSpacing);
     }
 }
