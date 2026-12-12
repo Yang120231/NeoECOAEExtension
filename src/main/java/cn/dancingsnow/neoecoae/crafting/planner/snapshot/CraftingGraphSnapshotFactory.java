@@ -1,6 +1,12 @@
 package cn.dancingsnow.neoecoae.crafting.planner.snapshot;
 
+import cn.dancingsnow.neoecoae.crafting.planner.result.ToolUsage;
+import cn.dancingsnow.neoecoae.crafting.pattern.CraftingToolUse;
 import appeng.api.crafting.IPatternDetails;
+import appeng.api.networking.crafting.ICraftingService;
+import cn.dancingsnow.neoecoae.compat.ae2.ECOProviderActions;
+import java.util.function.Function;
+import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
 import appeng.api.stacks.GenericStack;
 import cn.dancingsnow.neoecoae.crafting.planner.compile.CompiledPattern;
@@ -85,7 +91,7 @@ public final class CraftingGraphSnapshotFactory {
             var inputs = inputs(pattern, ids);
             var outputs = outputs(pattern, ids);
             patterns.add(new PatternNode(id, displayIdentity(pattern), inputs, outputs, count,
-                CandidateStatus.SELECTED, null, -1));
+                CandidateStatus.SELECTED, null, -1, ECOProviderActions.patternTypeIcon(pattern)));
             outputs.forEach(item -> edges.add(new Edge(item.materialNodeId(), id, item.plannerAmount(),
                 EdgeKind.PATTERN_OUTPUT, true)));
             inputs.forEach(item -> edges.add(new Edge(id, item.materialNodeId(), item.plannerAmount(),
@@ -96,8 +102,30 @@ public final class CraftingGraphSnapshotFactory {
     }
 
     public static CraftingGraphSnapshot create(ECOPlanningResult result) {
+        return create(result, null);
+    }
+
+    public static CraftingGraphSnapshot create(ECOPlanningResult result, ICraftingService crafting) {
+        var icons = ECOProviderActions.workstationIcons(crafting);
         LinkedHashMap<AEKey, MutableMaterial> materials = new LinkedHashMap<>();
         AEKey rootKey = collectMaterials(result, materials);
+        if (!result.toolUsage().isEmpty()) {
+            Map<AEKey, MutableMaterial> toolRows = new LinkedHashMap<>();
+            for (var material : materials.values()) {
+                if (material.exactFromInventory.signum() > 0
+                        && material.key instanceof AEItemKey key
+                        && key.toStack(1).isDamageableItem())
+                    toolRows.putIfAbsent(CraftingToolUse.family(key), material);
+            }
+            result.toolUsage()
+                    .forEach(
+                            (key, usage) -> {
+                                var row = usage.missingUses().isZero() ? toolRows.get(key) : null;
+                                if (row == null)
+                                    row = materials.computeIfAbsent(key, MutableMaterial::new);
+                                row.toolUsage = usage;
+                            });
+        }
         Map<AEKey, Integer> nodeIds = new LinkedHashMap<>();
         List<MaterialNode> nodes = new ArrayList<>(materials.size());
         for (MutableMaterial material : materials.values()) {
@@ -109,8 +137,8 @@ public final class CraftingGraphSnapshotFactory {
         List<PatternNode> patterns = new ArrayList<>();
         List<Edge> edges = new ArrayList<>();
         Map<IPatternDetails, Integer> patternIds = new IdentityHashMap<>();
-        appendTracedPatterns(result.trace(), nodeIds, patterns, edges, patternIds);
-        List<CraftingGraphSnapshot.CycleGroup> cycles = appendCycles(result, nodeIds, patterns, edges, patternIds);
+        appendTracedPatterns(result.trace(), nodeIds, patterns, edges, patternIds, icons);
+        List<CraftingGraphSnapshot.CycleGroup> cycles = appendCycles(result, nodeIds, patterns, edges, patternIds, icons);
 
         Integer rootId = rootKey == null ? null : nodeIds.get(rootKey);
         int rootNodeId = rootId == null ? (rootKey == null && !nodes.isEmpty() ? 0 : -1) : rootId;
@@ -184,7 +212,7 @@ public final class CraftingGraphSnapshotFactory {
     }
 
     private static void appendTracedPatterns(ECOPlanTrace trace, Map<AEKey, Integer> nodeIds,
-            List<PatternNode> patterns, List<Edge> edges, Map<IPatternDetails, Integer> patternIds) {
+            List<PatternNode> patterns, List<Edge> edges, Map<IPatternDetails, Integer> patternIds, Function<IPatternDetails, AEItemKey> icons) {
         // A shared ingredient can have many traced candidates. Resolve its relationships and component once,
         // instead of rescanning the entire trace for every occurrence in a large order.
         Map<AEKey, List<Relationship>> inputsByOutput = new HashMap<>();
@@ -225,7 +253,8 @@ public final class CraftingGraphSnapshotFactory {
             };
             int componentId = componentIds.getOrDefault(node.key(), -1);
             PatternNode pattern = new PatternNode(patternNodeId, displayIdentity(node.pattern()), inputs, outputs,
-                PlannerAmount.of(node.exactFiringCount()), status, node.reason(), componentId);
+                PlannerAmount.of(node.exactFiringCount()), status, node.reason(), componentId,
+                status == CandidateStatus.SELECTED ? icons.apply(node.pattern()) : null);
             patterns.add(pattern);
             boolean selected = status == CandidateStatus.SELECTED;
             for (Relationship output : outputs) {
@@ -241,7 +270,7 @@ public final class CraftingGraphSnapshotFactory {
 
     private static List<CraftingGraphSnapshot.CycleGroup> appendCycles(ECOPlanningResult result,
             Map<AEKey, Integer> nodeIds, List<PatternNode> patterns, List<Edge> edges,
-            Map<IPatternDetails, Integer> patternIds) {
+            Map<IPatternDetails, Integer> patternIds, Function<IPatternDetails, AEItemKey> icons) {
         var trace = result.trace();
         List<CraftingGraphSnapshot.CycleGroup> cycles = new ArrayList<>();
         for (int cycleIndex = 0; cycleIndex < trace.cycles().size(); cycleIndex++) {
@@ -264,7 +293,7 @@ public final class CraftingGraphSnapshotFactory {
                     : cycle.solveResult().exactPatternTimes().getOrDefault(details, PlannerAmount.ZERO);
                 patterns.add(new PatternNode(patternNodeId, displayIdentity(details), inputs, outputs, firingCount,
                     firingCount.signum() > 0 ? CandidateStatus.SELECTED : CandidateStatus.REJECTED,
-                    firingCount.signum() > 0 ? null : "CYCLIC_CANDIDATE", cycle.componentId()));
+                    firingCount.signum() > 0 ? null : "CYCLIC_CANDIDATE", cycle.componentId(), icons.apply(details)));
                 for (Relationship output : outputs) {
                     edges.add(new Edge(output.materialNodeId(), patternNodeId, output.plannerAmount(), EdgeKind.PATTERN_OUTPUT,
                         firingCount.signum() > 0));
@@ -466,6 +495,7 @@ public final class CraftingGraphSnapshotFactory {
     }
 
     private static final class MutableMaterial {
+        private ToolUsage toolUsage;
         private final AEKey key;
         private long requested;
         private long fromInventory;
@@ -513,9 +543,21 @@ public final class CraftingGraphSnapshotFactory {
                 : unsupported ? MaterialStatus.UNSUPPORTED
                 : missing > 0 ? MaterialStatus.MISSING
                 : toCraft > 0 ? MaterialStatus.CRAFTING : MaterialStatus.SATISFIED;
-            return new MaterialNode(id, key, requested, fromInventory, toCraft, missing, status,
-                exactRequested.toString(), exactFromInventory.toString(), exactToCraft.toString(), exactMissing.toString(),
-                exactConsumed.toString(), exactProduced.toString());
+            return new MaterialNode(
+                    id,
+                    key,
+                    requested,
+                    fromInventory,
+                    toCraft,
+                    missing,
+                    status,
+                    exactRequested.toString(),
+                    exactFromInventory.toString(),
+                    exactToCraft.toString(),
+                    exactMissing.toString(),
+                    exactConsumed.toString(),
+                    exactProduced.toString(),
+                    toolUsage);
         }
     }
 }

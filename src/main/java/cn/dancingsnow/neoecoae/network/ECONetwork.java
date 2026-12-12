@@ -52,7 +52,7 @@ public final class ECONetwork {
     }
 
     static String protocolVersion(String modVersion) {
-        // Includes exact live graph amounts and graph-context item actions.
-        return "10/" + modVersion;
+        // Version 13 adds physical tool counts and logical use deficits to material graph nodes.
+        return "13/" + modVersion;
     }
 }

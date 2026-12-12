@@ -2,6 +2,7 @@ package cn.dancingsnow.neoecoae.crafting.planner.solve;
 
 import cn.dancingsnow.neoecoae.crafting.amount.PlannerAmount;
 
+import cn.dancingsnow.neoecoae.crafting.planner.result.ToolUsage;
 import appeng.api.crafting.IPatternDetails;
 import appeng.api.stacks.AEKey;
 import appeng.api.stacks.KeyCounter;
@@ -23,6 +24,13 @@ import cn.dancingsnow.neoecoae.crafting.planner.cycle.CycleSolveResult;
 public final class SolveState {
     final PlannerCounter stored = new PlannerCounter();
     private final PlannerCounter crafted = new PlannerCounter();
+    // Returned physical tool states are private to tool planning, never ordinary surplus or new
+    // stock.
+    final PlannerCounter returnedTools = new PlannerCounter();
+    // Simulation only: one missing physical tool can account for many uncovered uses across tiers.
+    final PlannerCounter missingToolReturns = new PlannerCounter();
+    final PlannerCounter missingWorkingTools = new PlannerCounter();
+    final Map<AEKey, ToolUsage> toolUsage = new LinkedHashMap<>();
     final MaterialProvenance provenance = new MaterialProvenance();
     final PlannerCounter used = new PlannerCounter();
     final PlannerCounter emitted = new PlannerCounter();
@@ -35,6 +43,7 @@ public final class SolveState {
     final Map<AEKey, Set<AEKey>> parents = new HashMap<>();
     final Set<AEKey> unsupported = new LinkedHashSet<>();
     PlannerAmount bytes = PlannerAmount.ZERO;
+    public Map<AEKey, ToolUsage> toolUsage() { return Map.copyOf(toolUsage); }
     private PlannerAmount uncommittedPreviewBytes = PlannerAmount.ZERO;
 
     SolveState(KeyCounter inventory) {
@@ -239,6 +248,10 @@ public final class SolveState {
     public SolveState copy() {
         SolveState copy = new SolveState(new KeyCounter());
         copy.stored.replaceFrom(stored); copy.crafted.replaceFrom(crafted);
+        copy.missingToolReturns.replaceFrom(missingToolReturns);
+        copy.missingWorkingTools.replaceFrom(missingWorkingTools);
+        copy.returnedTools.replaceFrom(returnedTools);
+        copy.toolUsage.putAll(toolUsage);
         copy.used.replaceFrom(used); copy.emitted.replaceFrom(emitted);
         copy.missing.replaceFrom(missing);
         copy.demand.putAll(demand); copy.patternTimes.putAll(patternTimes); copy.demandProducers.putAll(demandProducers);
@@ -253,6 +266,7 @@ public final class SolveState {
 
     private void mergeExternal(SolveState external, int componentId) {
         if (!external.missing.isEmpty() || !external.unsupported.isEmpty()) throw new IllegalArgumentException();
+        external.toolUsage.forEach((key, usage) -> toolUsage.merge(key, usage, ToolUsage::plus));
         for (var entry : external.used) used.add(entry.getKey(), entry.getValue());
         for (var entry : external.emitted) emitted.add(entry.getKey(), entry.getValue());
         external.demand.forEach((key, value) -> demand.merge(key, value, PlannerAmount::add));
@@ -267,6 +281,11 @@ public final class SolveState {
     }
 
     private void replaceWith(SolveState source) {
+        missingToolReturns.replaceFrom(source.missingToolReturns);
+        missingWorkingTools.replaceFrom(source.missingWorkingTools);
+        returnedTools.replaceFrom(source.returnedTools);
+        toolUsage.clear();
+        toolUsage.putAll(source.toolUsage);
         replaceCounter(stored, source.stored); replaceCounter(crafted, source.crafted);
         replaceCounter(used, source.used); replaceCounter(emitted, source.emitted); replaceCounter(missing, source.missing);
         demand.clear(); demand.putAll(source.demand); patternTimes.clear(); patternTimes.putAll(source.patternTimes);

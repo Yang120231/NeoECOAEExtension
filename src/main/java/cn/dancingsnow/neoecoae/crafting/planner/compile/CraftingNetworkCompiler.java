@@ -1,6 +1,7 @@
 package cn.dancingsnow.neoecoae.crafting.planner.compile;
 
 import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
+import cn.dancingsnow.neoecoae.crafting.pattern.CraftingToolUse;
 import appeng.api.crafting.IPatternDetails;
 import appeng.api.networking.crafting.ICraftingService;
 import appeng.api.stacks.AEKey;
@@ -213,6 +214,15 @@ public final class CraftingNetworkCompiler {
             if (queued.add(input.key())) {
                 work.addLast(input.key());
             }
+            var special = pattern.specialAnalysis().requirementFor(input);
+            if (special != null && special.type() == SpecialPatternAnalysis.Type.DURABILITY
+                    && input.key() instanceof AEItemKey tool) {
+                var acquisition = CraftingToolUse.acquisitionKey(input.source(), tool);
+                if (queued.add(acquisition)) {
+                    edges++;
+                    work.addLast(acquisition);
+                }
+            }
             // The solver may select a reusable substitute from stock, or fall back from it to a
             // durability-mutating member. Compile those producer chains now; inventory is intentionally
             // unavailable at this stage.
@@ -278,12 +288,17 @@ public final class CraftingNetworkCompiler {
 
     private record PatternDefinition(Class<?> implementation, AEItemKey definition) {}
 
-    /** Lite contract: encoded primary inputs and all physical outputs, without remainder analysis. */
-    private static CompiledPattern compileLitePattern(int id, IPatternDetails details, AEKey producedKey,
-            boolean componentInsensitiveOutput, Set<ResourceLocation> fuzzyPlanningItemIds) {
+    /** Lite contract: encoded consumables, working tools and all physical products. */
+    private CompiledPattern compileLitePattern(
+            int id,
+            IPatternDetails details,
+            AEKey producedKey,
+            boolean componentInsensitiveOutput,
+            Set<ResourceLocation> fuzzyPlanningItemIds) {
         List<CompiledInput> inputs = new ArrayList<>();
         List<PatternSemantics.Input> consumed = new ArrayList<>();
         List<GenericStack> outputs = new ArrayList<>();
+        List<GenericStack> returns = new ArrayList<>();
         PlannerAmount outputAmount = PlannerAmount.ZERO;
         String unsupported = null;
         try {
@@ -308,18 +323,45 @@ public final class CraftingNetworkCompiler {
                 }
                 GenericStack primary = possible[0];
                 PlannerAmount amount = PlannerAmount.of(primary.amount()).multiply(input.getMultiplier());
-                inputs.add(new CompiledInput(input, primary.what(), amount, true, "", null,
-                    PlannerAmount.ZERO, ECOProcessingComponentMatching.enabled(details, primary.what(), fuzzyPlanningItemIds)));
-                consumed.add(new PatternSemantics.Input(input, primary.what(), amount, null, PlannerAmount.ZERO));
+                boolean fuzzy = ECOProcessingComponentMatching.enabled(details, primary.what(), fuzzyPlanningItemIds);
+                AEKey returnedKey = null;
+                if (!fuzzy && primary.amount() == 1 && primary.what() instanceof AEItemKey) {
+                    try {
+                        returnedKey = input.getRemainingKey(primary.what());
+                    } catch (RuntimeException unavailable) {
+                        /* No working-stock contract: retain the ordinary demand. */
+                    }
+                }
+                if (returnedKey != null
+                        && !returnedKey.equals(primary.what())
+                        && CraftingToolUse.wear(primary.what(), returnedKey) <= 0)
+                    returnedKey = null;
+                PlannerAmount remainder =
+                        returnedKey == null
+                                ? PlannerAmount.ZERO
+                                : PlannerAmount.of(input.getMultiplier());
+                inputs.add(new CompiledInput(input, primary.what(), amount, true, "", returnedKey, remainder, fuzzy));
+                consumed.add(new PatternSemantics.Input(input, primary.what(), amount, returnedKey, remainder));
+                if (returnedKey != null) returns.add(new GenericStack(returnedKey, input.getMultiplier()));
             }
         } catch (RuntimeException failure) {
             unsupported = "MALFORMED_PATTERN:" + failure.getClass().getSimpleName();
         }
-        PatternSemantics semantics = new PatternSemantics(details, null, consumed, outputs, List.of(), List.of(),
+        PatternSemantics semantics = new PatternSemantics(details, null, consumed, outputs, returns, List.of(),
             PatternSemantics.MatchingMode.EXACT, PatternSemantics.ExecutionRestriction.NONE,
             unsupported == null, true, unsupported);
-        return new CompiledPattern(id, details, producedKey, outputAmount, inputs, outputs, unsupported == null,
-            unsupported == null ? "" : unsupported, false, semantics, SpecialPatternAnalysis.NONE);
+        return new CompiledPattern(
+                id,
+                details,
+                producedKey,
+                outputAmount,
+                inputs,
+                outputs,
+                unsupported == null,
+                unsupported == null ? "" : unsupported,
+                false,
+                semantics,
+                specialPatternAnalyzer.analyze(id, details, semantics, inputs));
     }
 
     private CompiledPattern compilePattern(int id, IPatternDetails details, AEKey producedKey,
