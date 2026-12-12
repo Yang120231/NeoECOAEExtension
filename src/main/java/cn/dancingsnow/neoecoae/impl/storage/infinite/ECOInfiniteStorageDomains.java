@@ -1,5 +1,6 @@
 package cn.dancingsnow.neoecoae.impl.storage.infinite;
 
+import cn.dancingsnow.neoecoae.impl.storage.persistence.Legacy2042DomainSnapshot;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import java.nio.file.Path;
 import java.nio.file.Files;
@@ -70,7 +71,8 @@ public final class ECOInfiniteStorageDomains {
         String name = DATA_NAME_PREFIX + domainId;
         return Files.exists(directory.resolve(name + "_v3.dat"))
                 || Files.exists(directory.resolve(name + "_v3.dat.bak"))
-                || LegacyInfiniteStorageReader.exists(directory.resolve(name + ".dat"));
+                || LegacyInfiniteStorageReader.exists(directory.resolve(name + ".dat"))
+                || Legacy2042DomainSnapshot.exists(legacy2042File(directory, domainId));
     }
 
     public static int mountedHosts(MinecraftServer server, UUID domainId) {
@@ -153,16 +155,19 @@ public final class ECOInfiniteStorageDomains {
         return new SavedDataInfiniteStorageEngine(data);
     }
 
+    private static Path legacy2042File(Path directory, UUID domainId) {
+        return directory.resolve("neoecoae_infinite/domain_" + domainId + ".dat");
+    }
+
     static ECOInfiniteStorageData importLegacy(UUID domainId, Path legacyFile, boolean requireExisting) {
         ECOInfiniteStorageData data = ECOInfiniteStorageData.createNew();
         try {
-            Path releaseFile = legacyFile.getParent().resolve("neoecoae_infinite/domain_" + domainId + ".dat");
-            boolean releasePresent = cn.dancingsnow.neoecoae.impl.storage.persistence.Legacy2042DomainSnapshot.exists(releaseFile);
-            if (releasePresent) {
+            Path releaseFile = legacy2042File(legacyFile.getParent(), domainId);
+            if (Legacy2042DomainSnapshot.exists(releaseFile)) {
                 if (LegacyInfiniteStorageReader.exists(legacyFile))
                     throw new java.io.IOException("Conflicting 20.4.2 and main legacy domain sources");
                 data = ECOInfiniteStorageData.load(cn.dancingsnow.neoecoae.impl.storage.persistence.Legacy2042Storage
-                    .domain(cn.dancingsnow.neoecoae.impl.storage.persistence.Legacy2042DomainSnapshot.read(releaseFile), domainId));
+                    .domain(Legacy2042DomainSnapshot.read(releaseFile), domainId));
                 if (data.canMigrate()) data.setDirty();
                 else data.markIncompleteLegacy(java.util.List.of("Unresolved 20.4.2 inventory; original domain retained"));
                 return data;
