@@ -69,7 +69,7 @@ public final class IntegratedWorkstationUI {
 
     public ModularUI create(Player player) {
         UIElement root = WorkstationUiJson.load(JSON_LAYOUT, new JsonContext(config, player));
-        return ECOModularUI.create(root, player);
+        return cn.dancingsnow.neoecoae.gui.common.RealSlotQuickMove.install(ECOModularUI.create(root, player));
     }
 
     /** Interactive contents share the background's native 176 by 190 pixel coordinate system. */
@@ -113,7 +113,7 @@ public final class IntegratedWorkstationUI {
         List<UIElement> upgradeSlots = new ArrayList<>(4);
         for (int i = 0; i < 4; i++) {
             upgradeSlots.add(new ItemSlot(new ItemHandlerSlot(config.upgrades(), i))
-                .slotStyle(style -> style
+                .slotStyle(style -> style.quickMovePriority(1)
                     .slotOverlay(AETextures.icon(ECOIcon.BACKGROUND_UPGRADE))
                     .showSlotOverlayOnlyEmpty(true))
                 .addEventListener(UIEvents.HOVER_TOOLTIPS, event -> {
