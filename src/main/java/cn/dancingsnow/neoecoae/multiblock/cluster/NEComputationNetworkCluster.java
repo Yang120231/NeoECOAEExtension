@@ -113,7 +113,7 @@ public class NEComputationNetworkCluster {
             }
             topology.add(new EndgameHost(
                 controller.getTier().getTier() == ECOTier.L9.getTier(),
-                controller.getSelectedBuildLength() == controller.getMaxBuildLength(),
+                hasMaxBuildLength(member, controller),
                 controller.hasHighEnergyNetworkSwitch(),
                 hasAllDriveSlotsFilled(member)
             ));
@@ -146,6 +146,10 @@ public class NEComputationNetworkCluster {
         return true;
     }
 
+    private static boolean hasMaxBuildLength(NEComputationCluster member, ECOComputationSystemBlockEntity controller) {
+        return member.getThreadingCores().size() == controller.getMaxBuildLength();
+    }
+
     private static boolean hasAllDriveSlotsFilled(NEComputationCluster member) {
         List<ItemStack> driveStacks = new ArrayList<>(
             member.getUpperDrives().size() + member.getLowerDrives().size());
@@ -171,7 +175,7 @@ public class NEComputationNetworkCluster {
             ECOComputationSystemBlockEntity controller = member.getController();
             if (controller != null) {
                 wrongTier |= controller.getTier().getTier() != ECOTier.L9.getTier();
-                wrongLength |= controller.getSelectedBuildLength() != controller.getMaxBuildLength();
+                wrongLength |= !hasMaxBuildLength(member, controller);
                 noHighEnergySwitch |= !controller.hasHighEnergyNetworkSwitch();
             }
             drivesMissing |= !hasAllDriveSlotsFilled(member);

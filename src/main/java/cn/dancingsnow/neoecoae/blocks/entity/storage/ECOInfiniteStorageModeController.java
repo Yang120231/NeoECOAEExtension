@@ -62,7 +62,7 @@ final class ECOInfiniteStorageModeController {
 
     void update() {
         if (host.getLevel() == null || host.getLevel().isClientSide || host.isStorageServerStopping()
-                || updating || modeCheckTick == host.getLevel().getGameTime()) {
+                || host.isChunkUnloaded() || host.isRemoved() || updating || modeCheckTick == host.getLevel().getGameTime()) {
             return;
         }
         modeCheckTick = host.getLevel().getGameTime();
@@ -479,7 +479,8 @@ final class ECOInfiniteStorageModeController {
 
     @Nullable
     ECOInfiniteStorageEngine getEngine() {
-        if (!(host.getLevel() instanceof ServerLevel serverLevel) || host.infiniteDomainId() == null) {
+        if (!(host.getLevel() instanceof ServerLevel serverLevel) || host.infiniteDomainId() == null
+                || host.isChunkUnloaded() || host.isRemoved() || host.isStorageServerStopping()) {
             release();
             return null;
         }
@@ -549,7 +550,7 @@ final class ECOInfiniteStorageModeController {
 
     /** Called synchronously by host transitions; domain health and restore locks are engine-owned. */
     void refreshHostAccess() {
-        hostAccess = host.isFormed()
+        hostAccess = host.isFormed() && !host.isChunkUnloaded()
                 && !host.isRemoved()
                 && host.storageHostMode() == ECOStorageHostMode.FORMED_INFINITE
                 && host.infiniteDomainId() != null

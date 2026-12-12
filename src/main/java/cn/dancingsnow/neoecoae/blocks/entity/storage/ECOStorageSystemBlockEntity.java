@@ -154,6 +154,7 @@ public class ECOStorageSystemBlockEntity extends NEBlockEntity<NEStorageCluster,
     // Transient derived state rebuilt by the calculator; the BlockState property is render-only persistence.
     @Setter
     private boolean mirrored;
+    private boolean chunkUnloaded;
 
     public ECOStorageSystemBlockEntity(
             BlockEntityType<?> type,
@@ -192,6 +193,7 @@ public class ECOStorageSystemBlockEntity extends NEBlockEntity<NEStorageCluster,
 
     @Override
     public void onReady() {
+        chunkUnloaded = false;
         super.onReady();
         infiniteMembersDirty = true;
         infiniteModeController.refreshHostAccess();
@@ -205,21 +207,22 @@ public class ECOStorageSystemBlockEntity extends NEBlockEntity<NEStorageCluster,
         }
         super.updateState(updateExposed);
         infiniteModeController.refreshHostAccess();
-        if (level != null) {
-            BlockState state = level.getBlockState(worldPosition);
-            if (state.hasProperty(ECOStorageSystemBlock.MIRRORED)) {
-                var interfaceMode = getStorageInterface();
-                var mode = interfaceMode == null ? cn.dancingsnow.neoecoae.impl.storage.ECOStorageInterfaceMode.STORAGE
-                        : interfaceMode.getStorageInterfaceMode();
-                BlockState newState = state.setValue(ECOStorageSystemBlock.MIRRORED, formed && mirrored)
-                        .setValue(ECOStorageSystemBlock.STORAGE_MODE, mode);
-                if (newState != state) {
-                    level.setBlock(
-                            worldPosition,
-                            newState,
-                            Block.UPDATE_CLIENTS
-                    );
-                }
+        if (this.level == null || this.notLoaded() || this.isRemoved()) {
+            return;
+        }
+        BlockState state = level.getBlockState(worldPosition);
+        if (state.hasProperty(ECOStorageSystemBlock.MIRRORED)) {
+            var interfaceMode = getStorageInterface();
+            var mode = interfaceMode == null ? cn.dancingsnow.neoecoae.impl.storage.ECOStorageInterfaceMode.STORAGE
+                    : interfaceMode.getStorageInterfaceMode();
+            BlockState newState = state.setValue(ECOStorageSystemBlock.MIRRORED, formed && mirrored)
+                    .setValue(ECOStorageSystemBlock.STORAGE_MODE, mode);
+            if (newState != state) {
+                level.setBlock(
+                        worldPosition,
+                        newState,
+                        Block.UPDATE_CLIENTS
+                );
             }
         }
     }
@@ -654,6 +657,10 @@ public class ECOStorageSystemBlockEntity extends NEBlockEntity<NEStorageCluster,
 
     @Override
     public void updateCluster(@Nullable NEStorageCluster nextCluster) {
+        if (chunkUnloaded) {
+            super.updateCluster(nextCluster);
+            return;
+        }
         rememberInfiniteMembers();
         if (nextCluster == null) {
             infiniteModeController.release();
@@ -665,12 +672,14 @@ public class ECOStorageSystemBlockEntity extends NEBlockEntity<NEStorageCluster,
 
     @Override
     public void onChunkUnloaded() {
+        chunkUnloaded = true;
         infiniteModeController.release();
         super.onChunkUnloaded();
     }
 
     @Override
     public void setRemoved() {
+        chunkUnloaded = true;
         infiniteModeController.release();
         super.setRemoved();
     }
@@ -825,6 +834,10 @@ public class ECOStorageSystemBlockEntity extends NEBlockEntity<NEStorageCluster,
 
     ECOStorageInterfaceTransfer storageInterfaceTransfer() {
         return interfaceTransfer;
+    }
+
+    boolean isChunkUnloaded() {
+        return chunkUnloaded;
     }
 
     boolean isStorageServerStopping() {
