@@ -734,7 +734,7 @@ public class ECOLargeIntegratedWorkingStationBlockEntity
             setChanged();
             return;
         }
-        if (!recoverCounterToNetwork(selected.inputTotal)) {
+        if (!returnBatchInputs(selected)) {
             setInputReturnBlockedReason();
             setChanged();
             return;
@@ -793,7 +793,7 @@ public class ECOLargeIntegratedWorkingStationBlockEntity
         snapshot.putDouble("energyCapacity", getAEMaxPower());
         snapshot.putDouble("energyScale", Math.max(1.0, getAEMaxPower()));
         PendingBatch head = pendingBatches.peekFirst();
-        snapshot.putLong("parallelUsed", head == null ? 0 : head.segmented
+        snapshot.putLong("parallelUsed", head == null || head.returningInputs ? 0 : head.segmented
             ? Math.min(LargeWorkstationOverclock.BASE_PARALLELISM, head.craftCount) : head.craftCount);
         snapshot.putLong("parallelCapacity", getMaxBatchParallelism());
         LargeWorkstationModule module = LargeWorkstationModule.REGULAR;
@@ -817,7 +817,8 @@ public class ECOLargeIntegratedWorkingStationBlockEntity
             entry.putInt("processingTicks", batch.processingTicks);
             entry.putBoolean("returnable", batch.progress < batch.processingTicks);
             entry.putBoolean("current", batch == head);
-            entry.putString("status", batch != head ? "gui.neoecoae.workstation.task_queued"
+            entry.putString("status", batch.returningInputs ? PauseReason.INPUT_RETURN_BLOCKED.translationKey
+                : batch != head ? "gui.neoecoae.workstation.task_queued"
                 : batch.progress >= batch.processingTicks ? "gui.neoecoae.workstation.task_output"
                 : pauseTranslationKey());
             if (batch == head && (pauseReasonId == PauseReason.OUTPUT_BLOCKED.ordinal()
@@ -1128,14 +1129,17 @@ public class ECOLargeIntegratedWorkingStationBlockEntity
         setProcessingTime(batch.progress);
         boolean terminal = batch.craftingJobId != null
             && ECOCraftingJobLifecycle.isTerminated(level, batch.craftingJobId);
-        if (terminal) {
+        if (terminal || batch.returningInputs) {
             boolean incomplete = batch.progress < batch.processingTicks;
             boolean cleared = deliverBatchOutputs(batch);
-            if (cleared && incomplete && !recoverCounterToNetwork(batch.inputTotal)) {
+            if (cleared && incomplete && !returnBatchInputs(batch)) {
                 setInputReturnBlockedReason();
                 cleared = false;
             }
             if (cleared) {
+                if (!terminal && batch.craftingJobId != null) {
+                    ECOCraftingJobLifecycle.finish(level, batch.craftingJobId, false);
+                }
                 if (incomplete) notifyPatternAborted(batch.unlockStack);
                 removeFirstBatch(batch);
             }
@@ -1347,7 +1351,7 @@ public class ECOLargeIntegratedWorkingStationBlockEntity
         boolean consecutive = true;
         while (iterator.hasNext() && batch.craftCount < profile.maxParallelism()) {
             PendingBatch next = iterator.next();
-            if (next.segmented || next.progress != 0 || next.progressRemainder != 0 || next.feRemainder != 0
+            if (next.returningInputs || next.segmented || next.progress != 0 || next.progressRemainder != 0 || next.feRemainder != 0
                 || !isCounterEmpty(next.pendingOutput)
                 || !Objects.equals(next.craftingJobId, batch.craftingJobId)) break;
             // Only pass fully owned, unstarted tasks. Never borrow a later task's missing inputs
@@ -1875,6 +1879,13 @@ public class ECOLargeIntegratedWorkingStationBlockEntity
             grid.getStorageService().getInventory(), IActionSource.ofMachine(this), this::setChanged);
     }
 
+    private boolean returnBatchInputs(PendingBatch batch) {
+        if (recoverCounterToNetwork(batch.inputTotal)) return true;
+        batch.returningInputs = true;
+        setChanged();
+        return false;
+    }
+
     private boolean recoverCounterToNetwork(KeyCounter counter) {
         if (isCounterEmpty(counter)) return true;
         IGrid grid = getMainNode().getGrid();
@@ -2129,7 +2140,7 @@ public class ECOLargeIntegratedWorkingStationBlockEntity
                 setChanged();
                 return;
             }
-            if (!recoverCounterToNetwork(batch.inputTotal)) {
+            if (!returnBatchInputs(batch)) {
                 setInputReturnBlockedReason();
                 setChanged();
                 return;
@@ -2264,6 +2275,7 @@ public class ECOLargeIntegratedWorkingStationBlockEntity
         private long fePerCraft;
         private long feRemainder;
         private boolean legacyTiming = true;
+        private boolean returningInputs;
         private int progress;
         /** Already-paid craft steps left over when a larger batch cannot express them as whole progress steps. */
         private long progressRemainder;
@@ -2310,6 +2322,7 @@ public class ECOLargeIntegratedWorkingStationBlockEntity
             tag.putInt("progress", progress);
             if (progressRemainder > 0) tag.putLong("progressRemainder", progressRemainder);
             if (segmented) tag.putBoolean("segmented", true);
+            if (returningInputs) tag.putBoolean("returningInputs", true);
             tag.putLong("thermalWorkMultiplier", thermalWorkMultiplier);
             tag.putLong("createdTick", createdTick);
             if (craftingJobId != null) tag.putUUID("craftingJobId", craftingJobId);
@@ -2390,6 +2403,7 @@ public class ECOLargeIntegratedWorkingStationBlockEntity
             batch.progress = progress;
             batch.progressRemainder = progressRemainder;
             batch.segmented = segmented;
+            batch.returningInputs = tag.getBoolean("returningInputs");
             batch.thermalWorkMultiplier = tag.contains("thermalWorkMultiplier", Tag.TAG_LONG)
                 ? Math.max(1, tag.getLong("thermalWorkMultiplier")) : 1;
             return batch;
