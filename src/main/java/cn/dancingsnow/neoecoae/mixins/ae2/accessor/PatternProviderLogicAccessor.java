@@ -18,6 +18,9 @@ public interface PatternProviderLogicAccessor {
     @Accessor("sendList")
     List<GenericStack> neoecoae$getSendList();
 
+    @Invoker("getActiveSides")
+    java.util.Set<net.minecraft.core.Direction> neoecoae$getActiveSides();
+
     @Invoker("onPushPatternSuccess")
     void neoecoae$onPushPatternSuccess(IPatternDetails pattern);
 }
