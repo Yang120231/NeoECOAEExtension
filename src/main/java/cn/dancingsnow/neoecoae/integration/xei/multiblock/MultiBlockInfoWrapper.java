@@ -1,5 +1,6 @@
 package cn.dancingsnow.neoecoae.integration.xei.multiblock;
 
+import cn.dancingsnow.neoecoae.all.NEMultiBlocks;
 import cn.dancingsnow.neoecoae.NeoECOAE;
 import cn.dancingsnow.neoecoae.gui.common.HostElements;
 import cn.dancingsnow.neoecoae.gui.theme.NEStyleSheets;
@@ -56,7 +57,12 @@ public class MultiBlockInfoWrapper {
         NeoECOAE.id("textures/guis/multiblock_preview.png")).setSprite(0, 0, 168, 138);
 
     @Getter
-    private final MultiBlockDefinition definition;
+    private MultiBlockDefinition definition;
+
+    private boolean isWorkstation() {
+        return definition == NEMultiBlocks.LARGE_INTEGRATED_WORKING_STATION
+            || definition == NEMultiBlocks.SMART_COOLING_WORKING_STATION;
+    }
     private final TrackedDummyWorld world;
     private final int width;
     private final int height;
@@ -134,7 +140,11 @@ public class MultiBlockInfoWrapper {
 
         UIElement controls = new UIElement().style(style -> style.backgroundTexture(IGuiTexture.EMPTY));
         root.addChild(HostElements.absolute(controls, 132, 1, 32, CONTROL_SIZE));
-        expandButton = cycleButton(this::cycleExpand, 0);
+        expandButton = isWorkstation() ? new MiniButton(4).setOnClick(event -> {
+            definition = definition == NEMultiBlocks.SMART_COOLING_WORKING_STATION
+                ? NEMultiBlocks.LARGE_INTEGRATED_WORKING_STATION : NEMultiBlocks.SMART_COOLING_WORKING_STATION;
+            createScene();
+        }) : cycleButton(this::cycleExpand, 0);
         layerButton = cycleButton(this::cycleLayer, 1);
         formedButton = new MiniButton(2).setOnClick(event -> toggleFormed());
         controls.addChildren(HostElements.absolute(expandButton, 0, 0, CONTROL_SIZE, CONTROL_SIZE),
@@ -234,7 +244,12 @@ public class MultiBlockInfoWrapper {
     }
 
     private void updateControlText() {
-        setControlTooltip(expandButton, List.of(
+        if (isWorkstation()) {
+            boolean smart = definition == NEMultiBlocks.SMART_COOLING_WORKING_STATION;
+            setControlTooltip(expandButton, List.of(
+                Component.translatable("gui.neoecoae.multiblock.preview.smart_cooling." + (smart ? "on" : "off")),
+                Component.translatable("gui.neoecoae.multiblock.preview.smart_cooling.tooltip")));
+        } else setControlTooltip(expandButton, List.of(
             Component.translatable("gui.neoecoae.multiblock.preview.length", expand + 4),
             Component.translatable("gui.neoecoae.multiblock.preview.length.tooltip",
                 definition.getExpandMin() + 4, definition.getExpandMax() + 4),
@@ -294,7 +309,7 @@ public class MultiBlockInfoWrapper {
             definition.getExpandMax(),
             new TrackedDummyWorld()
         );
-        definition.createLevel(context);
+        (isWorkstation() ? NEMultiBlocks.SMART_COOLING_WORKING_STATION : definition).createLevel(context);
 
         int size = context.getRequiredItems().size();
         requiredItems.viewContainer(view -> view.layout(layout -> layout.height(Math.max(36, ((size + 4) / 5) * 18))));
@@ -355,7 +370,7 @@ public class MultiBlockInfoWrapper {
             var graphics = context.graphics;
             graphics.fill(x, y, x + 8, y + 8, 0xff878fa5);
             graphics.fill(x + 1, y + 1, x + 7, y + 7,
-                icon == 2 && formed ? 0xffb9d4c4 : getState() == State.DEFAULT ? 0xffcbccd4 : 0xfff2f2f2);
+                (icon == 2 && formed || icon == 4 && definition == NEMultiBlocks.SMART_COOLING_WORKING_STATION) ? 0xffb9d4c4 : getState() == State.DEFAULT ? 0xffcbccd4 : 0xfff2f2f2);
             int ink = 0xff3f3d52;
             if (icon == 0) {
                 graphics.fill(x + 1, y + 3, x + 7, y + 4, ink);
@@ -365,6 +380,10 @@ public class MultiBlockInfoWrapper {
                 graphics.fill(x + 2, y + 2, x + 6, y + 3, ink);
                 graphics.fill(x + 2, y + 4, x + 6, y + 5, ink);
                 graphics.fill(x + 2, y + 6, x + 6, y + 7, ink);
+            } else if (icon == 4) {
+                graphics.fill(x + 3, y + 1, x + 5, y + 5, ink);
+                graphics.fill(x + 2, y + 4, x + 6, y + 7, ink);
+                graphics.fill(x + 3, y + 5, x + 5, y + 6, 0xff75c9e8);
             } else {
                 graphics.fill(x + 2, y + 2, x + 6, y + 6, ink);
                 graphics.fill(x + 3, y + 3, x + 5, y + 5, 0xffcbccd4);

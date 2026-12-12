@@ -46,9 +46,12 @@ public class ECOLargeIntegratedWorkingStationOutputHatchBlockEntity
     }
 
     public void tick(Level level, BlockPos pos, BlockState state) {
+        if (level.isClientSide || tank.isEmpty()) return;
         var cluster = getCluster();
+        if (cluster != null && cluster.isDestroyed()) cluster = null;
         for (Direction face : Direction.values()) {
             BlockPos neighborPos = pos.relative(face);
+            if (!level.hasChunkAt(neighborPos)) continue;
             if (cluster != null && cluster.containsBlockEntity(level.getBlockEntity(neighborPos))) {
                 continue;
             }

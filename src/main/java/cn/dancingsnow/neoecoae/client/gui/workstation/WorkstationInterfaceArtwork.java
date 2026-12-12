@@ -21,7 +21,6 @@ public final class WorkstationInterfaceArtwork {
     }
 
     public static Blitter icon(Icon icon) {
-        // The other retained icon rectangles are identical between the pinned AE2 releases.
         return switch (icon) {
             case WRENCH -> sprite(ECOIcon.PRIORITY.x, ECOIcon.PRIORITY.y, 16, 16);
             case WRENCH_DISABLED -> sprite(ECOIcon.COG_DISABLED.x, ECOIcon.COG_DISABLED.y, 16, 16);
@@ -70,7 +69,7 @@ public final class WorkstationInterfaceArtwork {
             graphics.renderItem(new ItemStack(item), button.getX(), button.getY() + 1 + offset);
             graphics.pose().popPose();
         } else if (icon != null) {
-            var foreground = icon.getBlitter().blending(true);
+            var foreground = icon == Icon.WRENCH ? sprite(ECOIcon.COG.x, ECOIcon.COG.y, 16, 16) : icon.getBlitter().blending(true);
             if (!button.active) foreground.opacity(0.5F);
             foreground.dest(button.getX(), button.getY() + (button.isHalfSize() ? 0 : 1 + offset));
             drawAtDepth(graphics, foreground, 3);

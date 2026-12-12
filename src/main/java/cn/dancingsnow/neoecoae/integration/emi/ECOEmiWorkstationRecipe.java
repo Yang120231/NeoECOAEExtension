@@ -36,8 +36,7 @@ public final class ECOEmiWorkstationRecipe implements EmiRecipe {
             IntegratedWorkingStationRecipe display, List<SizedFluidIngredient> fluids,
             long energy, int ticks, boolean large) {
         this.category = category;
-        this.id = large ? new ResourceLocation(NeoECOAE.MOD_ID,
-            "/large_workstation/" + source.getNamespace() + "/" + source.getPath()) : source;
+        this.id = large ? largeId(source) : source;
         this.energy = energy;
         this.ticks = ticks;
         this.large = large;
@@ -62,6 +61,10 @@ public final class ECOEmiWorkstationRecipe implements EmiRecipe {
         var fluids = recipe.inputFluid().ingredient().isEmpty() ? List.<SizedFluidIngredient>of() : List.of(recipe.inputFluid());
         return new ECOEmiWorkstationRecipe(category, recipe.getId(), recipe, fluids,
             recipe.energy(), recipe.processingTicks(), false);
+    }
+
+    static ResourceLocation largeId(ResourceLocation source) {
+        return NeoECOAE.id("/large_workstation/" + source.getNamespace() + "/" + source.getPath());
     }
 
     static ECOEmiWorkstationRecipe large(EmiRecipeCategory category, LargeWorkstationRecipe recipe) {

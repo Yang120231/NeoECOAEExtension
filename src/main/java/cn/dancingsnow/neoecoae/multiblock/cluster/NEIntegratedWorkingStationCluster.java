@@ -4,6 +4,7 @@ import cn.dancingsnow.neoecoae.blocks.entity.ECOMachineInterfaceBlockEntity;
 import cn.dancingsnow.neoecoae.blocks.entity.ECOLargeIntegratedWorkingStationBlockEntity;
 import cn.dancingsnow.neoecoae.blocks.entity.ECOLargeIntegratedWorkingStationInputHatchBlockEntity;
 import cn.dancingsnow.neoecoae.blocks.entity.ECOLargeIntegratedWorkingStationOutputHatchBlockEntity;
+import cn.dancingsnow.neoecoae.blocks.ECOIntegratedWorkingStation;
 import java.util.EnumSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -33,7 +34,19 @@ public class NEIntegratedWorkingStationCluster extends NECluster<NEIntegratedWor
         return smartCoolingController;
     }
 
-    /** Link the multiblock's own nodes without opening an external cable port. */
+    /** The four upper corner casings; the controller and the position directly behind it are excluded. */
+    public boolean isTopPowerPort(BlockPos pos) {
+        if (isDestroyed() || controller == null || pos.getY() != controller.getBlockPos().getY()) return false;
+        Direction front = controller.getBlockState().getValue(ECOIntegratedWorkingStation.FACING);
+        BlockPos origin = controller.getBlockPos();
+        for (Direction side : new Direction[] {front.getClockWise(), front.getCounterClockWise()}) {
+            BlockPos corner = origin.relative(side);
+            if (pos.equals(corner) || pos.equals(corner.relative(front.getOpposite()))) return true;
+        }
+        return false;
+    }
+
+    /** Keep the multiblock's own nodes linked without opening a cable port on its middle blocks. */
     public EnumSet<Direction> getInternalConnections(BlockEntity member) {
         EnumSet<Direction> sides = EnumSet.noneOf(Direction.class);
         var level = member.getLevel();

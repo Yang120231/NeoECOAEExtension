@@ -17,13 +17,6 @@ public record LargeWorkstationOverclock(int coolingTier, int maxParallelism, int
         return NORMAL;
     }
 
-    /** Legacy coolant mode has no temperature or selected-tier requirement. */
-    public static LargeWorkstationOverclock forCoolant(boolean overclocked, boolean activeCooling, int maxOverclock) {
-        if (!overclocked || !activeCooling) return NORMAL;
-        LargeWorkstationOverclock profile = forCoolantCapability(maxOverclock);
-        return profile == null ? NORMAL : profile;
-    }
-
     /** Map recipe capability to an existing workstation band without changing the shared recipe. */
     @Nullable
     public static LargeWorkstationOverclock forCoolantCapability(int maxOverclock) {
@@ -33,7 +26,12 @@ public record LargeWorkstationOverclock(int coolingTier, int maxParallelism, int
         return null;
     }
 
-    /** Exact workstation bands, also used to validate persisted batches. */
+    public static LargeWorkstationOverclock forCoolant(boolean overclocked, boolean activeCooling, int coolingTier) {
+        if (!overclocked || !activeCooling) return NORMAL;
+        LargeWorkstationOverclock profile = forCoolantCapability(coolingTier);
+        return profile == null ? NORMAL : profile;
+    }
+
     @Nullable
     public static LargeWorkstationOverclock forCoolingTier(int coolingTier) {
         return switch (coolingTier) {
@@ -55,12 +53,21 @@ public record LargeWorkstationOverclock(int coolingTier, int maxParallelism, int
         return profile != null && (energyMultiplier == 1 || energyMultiplier == legacyMultiplier) ? profile : null;
     }
 
+    /** Kelvin threshold: 20 / 50 / 80 °C above the idle floor. */
     public double minimumTemperature() {
-        return switch (coolingTier) { case 2 -> 20; case 6 -> 50; case 9 -> 80; default -> 0; };
+        double above = switch (coolingTier) { case 2 -> 20; case 6 -> 50; case 9 -> 80; default -> 0; };
+        return LargeWorkstationThermal.MIN_TEMPERATURE + above;
     }
 
     public boolean isTemperatureReady(double temperature) {
-        return Double.isFinite(temperature) && temperature >= minimumTemperature() && temperature < 100;
+        return Double.isFinite(temperature) && temperature >= minimumTemperature()
+            && temperature < LargeWorkstationThermal.overheatTemperature();
+    }
+
+    /** The next tier a manual preheat run stops at. */
+    public static int nextPreheatTier(double temperature) {
+        if (temperature < forCoolingTier(2).minimumTemperature()) return 2;
+        return temperature < forCoolingTier(6).minimumTemperature() ? 6 : 9;
     }
 
     public boolean isOverclocked() {

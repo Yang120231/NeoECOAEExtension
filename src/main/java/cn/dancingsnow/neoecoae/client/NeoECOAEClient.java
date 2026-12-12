@@ -23,6 +23,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.Item;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.ModContainer;
 import net.minecraftforge.fml.common.Mod.EventBusSubscriber;
@@ -99,6 +100,13 @@ public class NeoECOAEClient {
     public static void onScreenInitPost(ScreenEvent.Init.Post event) {
         ECOCraftConfirmScreenIntegration.onScreenInitPost(event);
         cn.dancingsnow.neoecoae.client.gui.widget.GtoPatternUploadButton.onScreenInitPost(event);
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onWorkstationInit(ScreenEvent.Init.Post event) {
+        if (event.getScreen() instanceof LargeIntegratedWorkingStationPatternProviderScreen screen) {
+            screen.removeSortButtons(event);
+        }
     }
 
     @SubscribeEvent

@@ -688,7 +688,8 @@ public class ECOIntegratedWorkingStationBlockEntity extends AENetworkPowerBlockE
             },
             enabled -> shouldAutoExport = enabled,
             allowOutputs::contains, this::toggleOutputSide, this::syncOutputSide, this::getOutputNeighborItem,
-            List::of), holder.player);
+            () -> this instanceof ECOLargeIntegratedWorkingStationBlockEntity workstation
+                ? List.of(workstation.createAutoBuildButton(holder.player)) : List.of()), holder.player);
     }
 
     private void toggleOutputSide(RelativeSide side) {

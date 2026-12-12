@@ -16,6 +16,7 @@ public final class ValueWire {
         if(type==Integer.class)buffer.writeVarInt((Integer)value);
         else if(type==Long.class)buffer.writeVarLong((Long)value);
         else if(type==Boolean.class)buffer.writeBoolean((Boolean)value);
+        else if(type==Double.class)buffer.writeDouble((Double)value);
         else if(type==Float.class)buffer.writeFloat((Float)value);
         else if(type==String.class)buffer.writeUtf((String)value,32767);
         else if(Component.class.isAssignableFrom(type))buffer.writeComponent((Component)value);
@@ -30,6 +31,7 @@ public final class ValueWire {
         if(type==Integer.class)return buffer.readVarInt();
         if(type==Long.class)return buffer.readVarLong();
         if(type==Boolean.class)return buffer.readBoolean();
+        if(type==Double.class)return buffer.readDouble();
         if(type==Float.class)return buffer.readFloat();
         if(type==String.class)return buffer.readUtf(32767);
         if(Component.class.isAssignableFrom(type))return buffer.readComponent();

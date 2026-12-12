@@ -1,7 +1,11 @@
 package cn.dancingsnow.neoecoae.gui.workstation;
 
 import cn.dancingsnow.neoecoae.NeoECOAE;
+import cn.dancingsnow.neoecoae.blocks.entity.LargeWorkstationOverclock;
 import cn.dancingsnow.neoecoae.recipe.LargeWorkstationModule;
+import cn.dancingsnow.neoecoae.gui.theme.AETextures;
+import cn.dancingsnow.neoecoae.gui.theme.ECOIcon;
+import cn.dancingsnow.neoecoae.platform.ui.runtime.gui.texture.IGuiTexture;
 import cn.dancingsnow.neoecoae.platform.ui.runtime.gui.texture.SpriteTexture;
 import net.minecraft.resources.ResourceLocation;
 
@@ -36,14 +40,19 @@ public final class WorkstationTextures {
         return widget((on ? 0 : 30) + (hover ? 15 : 0), 135, 15, 26);
     }
 
+    public static IGuiTexture powerPriority(boolean fePreferred) {
+        return AETextures.icon(fePreferred ? ECOIcon.POWER_UNIT_FE : ECOIcon.POWER_UNIT_AE);
+    }
+
     public static SpriteTexture taskScrollThumb(boolean active) {
         return widget(active ? 69 : 75, 62, 6, 15);
     }
 
-    /** The labels 4/6/9 name temperature bands, not multipliers or coolant recipe IDs. */
+    /** The labels 4/6/9 name kelvin temperature bands, not multipliers or coolant recipe IDs. */
     public static int temperatureBand(double temperature) {
-        if (!Double.isFinite(temperature) || temperature < 20) return 0;
-        return temperature < 50 ? 4 : temperature < 80 ? 6 : 9;
+        if (!Double.isFinite(temperature) || temperature < LargeWorkstationOverclock.forCoolingTier(2).minimumTemperature()) return 0;
+        return temperature < LargeWorkstationOverclock.forCoolingTier(6).minimumTemperature() ? 4
+            : temperature < LargeWorkstationOverclock.forCoolingTier(9).minimumTemperature() ? 6 : 9;
     }
 
     public static SpriteTexture temperatureIcon(double temperature) {

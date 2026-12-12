@@ -7,7 +7,6 @@ import appeng.api.stacks.AEFluidKey;
 import appeng.api.storage.StorageHelper;
 import appeng.api.util.AECableType;
 import cn.dancingsnow.neoecoae.blocks.ECOLargeIntegratedWorkingStationSmartCoolingModule;
-import cn.dancingsnow.neoecoae.all.NERecipeTypes;
 import cn.dancingsnow.neoecoae.gui.common.FluidHatchUI;
 import cn.dancingsnow.neoecoae.gui.workstation.SmartCoolingModuleUI;
 import cn.dancingsnow.neoecoae.multiblock.calculator.NEIntegratedWorkingStationClusterCalculator;
@@ -37,7 +36,9 @@ public class ECOLargeIntegratedWorkingStationInputHatchBlockEntity
     public static final int CAPACITY = 1_024_000;
     public static final int SMART_COOLING_CAPACITY = 16_384_000;
     public static final int SMART_COOLING_PULL_INTERVAL = 200;
-    private int targetTemperature = 75;
+    public static final double DEFAULT_TARGET_TEMPERATURE = LargeWorkstationThermal.ZERO_CELSIUS + 75;
+    private double targetTemperature = DEFAULT_TARGET_TEMPERATURE;
+    private final LargeWorkstationCoolantLookup coolantRecipes = new LargeWorkstationCoolantLookup();
     private FluidStack markedCoolant = FluidStack.EMPTY;
     private boolean returnUnmarkedCoolant;
     private long nextCoolantPullTick;
@@ -46,10 +47,12 @@ public class ECOLargeIntegratedWorkingStationInputHatchBlockEntity
         return getBlockState().getBlock() instanceof ECOLargeIntegratedWorkingStationSmartCoolingModule;
     }
 
-    public int getTargetTemperature() { return targetTemperature; }
+    public double getTargetTemperature() { return targetTemperature; }
 
-    public void setTargetTemperature(int target) {
-        int bounded = JdkCompat.clamp(target, 0, 99);
+    public void setTargetTemperature(double target) {
+        if (!Double.isFinite(target)) return;
+        double bounded = JdkCompat.clamp(target, LargeWorkstationThermal.MIN_TEMPERATURE,
+            LargeWorkstationThermal.maxTargetTemperature());
         if (targetTemperature != bounded) {
             targetTemperature = bounded;
             setChanged();
@@ -103,11 +106,7 @@ public class ECOLargeIntegratedWorkingStationInputHatchBlockEntity
     }
 
     private boolean isCoolant(FluidStack fluid) {
-        if (level == null || fluid.isEmpty()) return false;
-        for (var holder : level.getRecipeManager().getAllRecipesFor(NERecipeTypes.COOLING.get())) {
-            if (holder.input().ingredient().test(fluid)) return true;
-        }
-        return false;
+        return coolantRecipes.find(level, fluid) != null;
     }
 
     private void notifyController() {
@@ -126,9 +125,12 @@ public class ECOLargeIntegratedWorkingStationInputHatchBlockEntity
             }
             return;
         }
+        if (tank.getSpace() <= 0) return;
         var cluster = getCluster();
+        if (cluster != null && cluster.isDestroyed()) cluster = null;
         for (Direction face : Direction.values()) {
             BlockPos neighborPos = pos.relative(face);
+            if (!level.hasChunkAt(neighborPos)) continue;
             if (cluster != null && cluster.containsBlockEntity(level.getBlockEntity(neighborPos))) {
                 continue;
             }
@@ -185,7 +187,7 @@ public class ECOLargeIntegratedWorkingStationInputHatchBlockEntity
     public void saveAdditional(CompoundTag data) {
         super.saveAdditional(data);
         tank.writeToNBT(data);
-        data.putInt("targetTemperature", targetTemperature);
+        data.putDouble("targetKelvin", targetTemperature);
         data.put("markedCoolant", markedCoolant.writeToNBT(new CompoundTag()));
         data.putBoolean("returnUnmarkedCoolant", returnUnmarkedCoolant);
     }
@@ -194,7 +196,11 @@ public class ECOLargeIntegratedWorkingStationInputHatchBlockEntity
     public void loadTag(CompoundTag data) {
         super.loadTag(data);
         tank.readFromNBT(data);
-        targetTemperature = data.contains("targetTemperature") ? JdkCompat.clamp(data.getInt("targetTemperature"), 0, 99) : 75;
+        double target = data.contains("targetKelvin") ? data.getDouble("targetKelvin")
+            : data.contains("targetTemperature") ? LargeWorkstationThermal.fromLegacyPercent(data.getInt("targetTemperature"))
+            : DEFAULT_TARGET_TEMPERATURE;
+        targetTemperature = Double.isFinite(target) ? JdkCompat.clamp(target, LargeWorkstationThermal.MIN_TEMPERATURE,
+            LargeWorkstationThermal.maxTargetTemperature()) : DEFAULT_TARGET_TEMPERATURE;
         markedCoolant = FluidStack.loadFluidStackFromNBT(data.getCompound("markedCoolant"));
         if (!markedCoolant.isEmpty()) markedCoolant.setAmount(1);
         returnUnmarkedCoolant = data.contains("returnUnmarkedCoolant") ? data.getBoolean("returnUnmarkedCoolant")

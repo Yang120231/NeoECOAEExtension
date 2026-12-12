@@ -1,6 +1,7 @@
 package cn.dancingsnow.neoecoae.client.gui.workstation;
 
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
+import appeng.client.gui.Icon;
 import appeng.client.gui.implementations.PatternProviderScreen;
 import appeng.client.gui.style.ScreenStyle;
 import appeng.client.gui.style.Blitter;
@@ -14,6 +15,7 @@ import appeng.client.Point;
 import cn.dancingsnow.neoecoae.gui.workstation.WorkstationPatternScroll;
 import cn.dancingsnow.neoecoae.menu.LargeIntegratedWorkingStationPatternProviderMenu;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraftforge.client.event.ScreenEvent;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
@@ -71,6 +73,12 @@ public class LargeIntegratedWorkingStationPatternProviderScreen
         super.init();
         lastScrollFrame = System.nanoTime();
         updatePatternSlots();
+    }
+
+    public void removeSortButtons(ScreenEvent.Init.Post event) {
+        for (var child : java.util.List.copyOf(children())) {
+            if (child.getClass().getName().equals("invtweaks.gui.InvTweaksButtonSort")) event.removeListener(child);
+        }
     }
 
     @Override
@@ -153,12 +161,16 @@ public class LargeIntegratedWorkingStationPatternProviderScreen
             // unlocked every row yet. Locked rows remain visual placeholders because their slots stay
             // inactive in updatePatternSlots(), but the fixed viewport must not collapse into a blank area.
             int pixels = (int) Math.floor(patternScroll.offset());
-            int physicalRows = (menu.getSlots(SlotSemantics.ENCODED_PATTERN).size()
-                + WorkstationPatternScroll.COLUMNS - 1) / WorkstationPatternScroll.COLUMNS;
-            int rowsToDraw = Math.max(WorkstationPatternScroll.VISIBLE_ROWS, physicalRows);
+            int activeRows = menu.getPatternSlotCount() / WorkstationPatternScroll.COLUMNS;
+            int rowsToDraw = Math.max(WorkstationPatternScroll.VISIBLE_ROWS, activeRows);
+            var lock = Icon.LOCKED.getBlitter().blending(true).opacity(0.35F);
             for (int row = 0; row < rowsToDraw; row++) {
-                PATTERN_ROW_BACKGROUND.dest(PATTERN_LEFT, PATTERN_TOP + row * WorkstationPatternScroll.ROW_HEIGHT
-                    - pixels).blit(graphics);
+                int rowTop = PATTERN_TOP + row * WorkstationPatternScroll.ROW_HEIGHT - pixels;
+                PATTERN_ROW_BACKGROUND.dest(PATTERN_LEFT, rowTop).blit(graphics);
+                if (row < activeRows) continue;
+                for (int column = 0; column < WorkstationPatternScroll.COLUMNS; column++) {
+                    lock.dest(PATTERN_LEFT + 1 + column * 18, rowTop + 1).blit(graphics);
+                }
             }
         } finally {
             graphics.pose().popPose();
