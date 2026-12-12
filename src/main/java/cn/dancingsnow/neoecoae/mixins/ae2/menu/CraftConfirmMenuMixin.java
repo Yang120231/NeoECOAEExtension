@@ -169,6 +169,14 @@ public class CraftConfirmMenuMixin implements ECOCraftConfirmMenuMode, CraftConf
             return;
         }
         neoecoae$optimizationState = neoecoae$planningRequest.searchState();
+        if (job == neoecoae$planningRequest && neoecoae$optimizationState == ECOPlanningService.Request.REJECTED) {
+            // AE2 would call job.get(), print the exception and invalidate the menu. Offer a replan instead.
+            job = null;
+            neoecoae$planningRequest = null;
+            menu.setAutoStart(false);
+            menu.submitError = new CraftConfirmMenu.SyncableSubmitResult(
+                    appeng.crafting.execution.CraftingSubmitResult.INCOMPLETE_PLAN);
+        }
     }
 
     @Inject(method = "removed(Lnet/minecraft/world/entity/player/Player;)V", remap = true, at = @At("HEAD"))

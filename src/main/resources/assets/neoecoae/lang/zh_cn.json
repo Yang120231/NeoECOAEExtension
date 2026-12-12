@@ -1438,5 +1438,6 @@
   "gui.neoecoae.workstation.card.smart_hint": "右键冷却模块调整设置",
   "gui.neoecoae.workstation.power_priority.peak": "峰值使用（最近一秒）",
   "neoecoae.configuration.smartCoolingRefillThresholdPercent": "智能冷却补液阈值",
-  "block.neoecoae.cryogenic_aluminum_alloy_casing": "超低温铝合金机械外壳"
+  "block.neoecoae.cryogenic_aluminum_alloy_casing": "超低温铝合金机械外壳",
+  "gui.neoecoae.craft_error.planner_busy": "规划繁忙，请稍后重试"
 }

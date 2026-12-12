@@ -4,6 +4,7 @@ import com.tterrag.registrate.providers.RegistrateLangProvider;
 
 public class GuiLangs {
     public static void accept(RegistrateLangProvider provider) {
+        provider.add("gui.neoecoae.craft_error.planner_busy", "Planning is busy. Please try again later.");
         provider.add("gui.neoecoae.multiblock.status.idle", "Ready");
         provider.add("gui.neoecoae.multiblock.status.building", "Building: %s / %s");
         provider.add("gui.neoecoae.multiblock.status.length_updated", "Build length updated");

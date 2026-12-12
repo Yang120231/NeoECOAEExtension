@@ -1,6 +1,8 @@
 package cn.dancingsnow.neoecoae.client.gui.crafting;
 
 import appeng.api.networking.crafting.CraftingSubmitErrorCode;
+import cn.dancingsnow.neoecoae.api.me.menu.ECOCraftConfirmMenuMode;
+import cn.dancingsnow.neoecoae.crafting.planner.ECOPlanningService;
 import appeng.api.networking.crafting.UnsuitableCpus;
 import appeng.api.client.AEKeyRendering;
 import appeng.api.stacks.AmountFormat;
@@ -26,8 +28,11 @@ public final class ECOCraftErrorScreen extends AESubScreen<CraftConfirmMenu, ECO
     public ECOCraftErrorScreen(ECOCraftConfirmScreen parent, CraftingSubmitErrorCode errorCode, Object details) {
         super(parent, "/screens/craft_error.json");
 
+        boolean busy = (Object) menu instanceof ECOCraftConfirmMenuMode mode
+                && mode.neoecoae$getOptimizationState() == ECOPlanningService.Request.REJECTED;
         var errorText = switch (errorCode) {
-            case INCOMPLETE_PLAN -> GuiText.CraftErrorIncompletePlan.text();
+            case INCOMPLETE_PLAN -> busy ? Component.translatable("gui.neoecoae.craft_error.planner_busy")
+                    : GuiText.CraftErrorIncompletePlan.text();
             case NO_CPU_FOUND -> GuiText.CraftErrorNoCpuFound.text();
             case NO_SUITABLE_CPU_FOUND -> {
                 MutableComponent text = GuiText.CraftErrorNoSuitableCpu.text();
@@ -79,10 +84,12 @@ public final class ECOCraftErrorScreen extends AESubScreen<CraftConfirmMenu, ECO
             returnToParent();
             menu.replan();
         });
-        widgets.addButton("retry", GuiText.CraftErrorRetry.text(), () -> {
-            returnToParent();
-            parent.retrySubmission();
-        });
+        if (!busy) {
+            widgets.addButton("retry", GuiText.CraftErrorRetry.text(), () -> {
+                returnToParent();
+                parent.retrySubmission();
+            });
+        }
         widgets.addButton("cancel", GuiText.Cancel.text(), () -> {
             returnToParent();
             menu.goBack();
