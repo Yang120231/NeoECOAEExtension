@@ -478,6 +478,11 @@ public class ECOStorageSystemBlockEntity extends NEBlockEntity<NEStorageCluster,
         return isInfiniteMode() && infiniteDomainId != null ? infiniteDomainId.toString() : "";
     }
 
+    @Nullable
+    public net.minecraft.network.chat.Component recoverInfiniteDomain(UUID domainId) {
+        return infiniteModeController.recoverDomain(domainId);
+    }
+
     public boolean canInsertStorageCell(ItemStack stack) {
         if (!isInfiniteMode()) return !ECOInfiniteStorageMember.isSealed(stack);
         if (ECOInfiniteStorageMember.isMigrating(stack)) {

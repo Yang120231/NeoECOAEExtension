@@ -6,16 +6,31 @@ import appeng.api.networking.IGrid;
 import cn.dancingsnow.neoecoae.crafting.execution.ECOCraftingCPU;
 import cn.dancingsnow.neoecoae.blocks.entity.computation.ECOComputationSystemBlockEntity;
 import cn.dancingsnow.neoecoae.blocks.entity.crafting.ECOCraftingWorkerBlockEntity;
+import cn.dancingsnow.neoecoae.blocks.entity.storage.ECOStorageSystemBlockEntity;
+import cn.dancingsnow.neoecoae.blocks.storage.ECOStorageSystemBlock;
+import cn.dancingsnow.neoecoae.impl.storage.infinite.ECOInfiniteStorageDomains;
 import cn.dancingsnow.neoecoae.multiblock.cluster.NEComputationCluster;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.UuidArgument;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraftforge.event.RegisterCommandsEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
 import cn.dancingsnow.neoecoae.grid.NEMachineLookup;
 
 public final class NECommands {
+    private static final Map<UUID, UUID> STORAGE_RECOVERY = new HashMap<>();
+
     private NECommands() {}
 
     public static void register(RegisterCommandsEvent event) {
@@ -33,17 +48,62 @@ public final class NECommands {
                 return 1;
             }))
             .then(literal("clear_fx_workers").executes(context -> clearFxWorkers(context.getSource())))
+            .then(literal("storage_recover")
+                .then(Commands.argument("uuid", UuidArgument.uuid()).executes(context -> {
+                    var source = context.getSource();
+                    ServerPlayer player = source.getPlayerOrException();
+                    UUID domain = UuidArgument.getUuid(context, "uuid");
+                    STORAGE_RECOVERY.remove(player.getUUID());
+                    if (!ECOInfiniteStorageDomains.exists(source.getServer(), domain)) {
+                        source.sendFailure(Component.translatable(
+                            "command.neoecoae.storage_recover.not_found", domain.toString()));
+                        return 0;
+                    }
+                    STORAGE_RECOVERY.put(player.getUUID(), domain);
+                    source.sendSuccess(() -> Component.translatable(
+                        "command.neoecoae.storage_recover.select_host"), false);
+                    return 1;
+                })))
             .then(literal("storage_report").executes(context -> storageReport(context.getSource(), null))
                 .then(net.minecraft.commands.Commands.argument("pos", net.minecraft.commands.arguments.coordinates.BlockPosArgument.blockPos())
                     .executes(context -> storageReport(context.getSource(),
                         net.minecraft.commands.arguments.coordinates.BlockPosArgument.getLoadedBlockPos(context, "pos"))))));
     }
 
+    public static void onStorageRecoverClick(PlayerInteractEvent.RightClickBlock event) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || event.getHand() != InteractionHand.MAIN_HAND) return;
+        UUID domain = STORAGE_RECOVERY.get(player.getUUID());
+        if (domain == null) return;
+        if (!player.hasPermissions(2)) {
+            STORAGE_RECOVERY.remove(player.getUUID());
+            return;
+        }
+        if (!(event.getLevel().getBlockEntity(event.getPos()) instanceof ECOStorageSystemBlockEntity host)
+                || !ECOStorageSystemBlock.isPlayerCloseEnough(event.getLevel(), event.getPos(), player)) return;
+        event.setCanceled(true);
+        event.setCancellationResult(InteractionResult.SUCCESS);
+        Component refusal = host.recoverInfiniteDomain(domain);
+        if (refusal != null) {
+            player.sendSystemMessage(refusal);
+            return;
+        }
+        STORAGE_RECOVERY.remove(player.getUUID());
+        player.sendSystemMessage(Component.translatable("command.neoecoae.storage_recover.success", domain.toString()));
+    }
+
+    public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) STORAGE_RECOVERY.remove(player.getUUID());
+    }
+
+    public static void onServerStopped(ServerStoppedEvent event) {
+        STORAGE_RECOVERY.clear();
+    }
+
     private static int storageReport(net.minecraft.commands.CommandSourceStack source, net.minecraft.core.BlockPos pos) {
         try {
-            var report = cn.dancingsnow.neoecoae.impl.storage.infinite.ECOInfiniteStorageDomains.diagnosticReport(source.getServer());
+            var report = ECOInfiniteStorageDomains.diagnosticReport(source.getServer());
             if (pos != null && source.getLevel().getBlockEntity(pos)
-                instanceof cn.dancingsnow.neoecoae.blocks.entity.storage.ECOStorageSystemBlockEntity controller) {
+                instanceof ECOStorageSystemBlockEntity controller) {
                 report.addProperty("controller", pos.toShortString());
                 report.addProperty("averageNanos", controller.getPerformanceAverageNanos());
                 report.addProperty("p95Nanos", controller.getPerformanceP95Nanos());

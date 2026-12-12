@@ -1355,6 +1355,7 @@
   "command.neoecoae.storage_recover.mounted": "无法恢复：其他已加载的主机正在使用此 UUID。",
   "command.neoecoae.storage_recover.invalid_members": "无法恢复：主机中存在无效、重复、属于其他存储域或正在迁移的成员矩阵。",
   "command.neoecoae.storage_recover.unhealthy": "无法恢复：原存储域存在未解决的数据或持久化故障，或有尚未完成的回填。",
+  "command.neoecoae.storage_recover.write_failed": "无法恢复：有成员矩阵保存失败，详情请查看服务端日志。",
   "gui.neoecoae.crafting_graph.toolbar.back": "返回上一级",
   "gui.neoecoae.crafting_graph.toolbar.main_only": "仅在外层规划图中可用",
   "gui.neoecoae.crafting_graph.controls": "滚轮：缩放 | Shift+滚轮 / 拖动：平移 | 回车：下一结果",
