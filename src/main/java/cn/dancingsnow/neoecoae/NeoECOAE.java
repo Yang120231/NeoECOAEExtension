@@ -1,6 +1,8 @@
 package cn.dancingsnow.neoecoae;
 
 
+import cn.dancingsnow.neoecoae.blocks.entity.ECOLargeIntegratedWorkingStationCasingBlockEntity;
+import cn.dancingsnow.neoecoae.config.NEClientConfig;
 import appeng.api.upgrades.Upgrades;
 import appeng.blockentity.AEBaseInvBlockEntity;
 import appeng.core.definitions.AEItems;
@@ -86,6 +88,7 @@ public class NeoECOAE {
         // These values govern server-authoritative gameplay and are also read by client-side
         // previews/tooltips. SERVER configs are synchronized to joining clients by Forge.
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, NEConfig.SPEC);
+        ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, NEClientConfig.SPEC);
 
         modBus.addListener(NeoECOAE::registerCapabilities);
         modBus.addListener(BlockUIMenuType::onCommonSetup);
@@ -173,6 +176,12 @@ public class NeoECOAE {
             ForgeCapabilities.ENERGY,
             NEBlockEntities.INTEGRATED_WORKING_STATION_BLOCK.get(),
             ECOLargeIntegratedWorkingStationBlockEntity::getEnergyStorage
+        );
+        ForgeBlockCapabilities.register(
+            ForgeCapabilities.ENERGY,
+            NEBlockEntities.LARGE_INTEGRATED_WORKING_STATION_CASING.get(),
+            (host, side) -> host instanceof ECOLargeIntegratedWorkingStationCasingBlockEntity casing
+                ? casing.getEnergyStorage(side) : null
         );
     }
 

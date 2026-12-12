@@ -1,5 +1,7 @@
 package cn.dancingsnow.neoecoae.multiblock.placement;
 
+import cn.dancingsnow.neoecoae.all.NEBlocks;
+import cn.dancingsnow.neoecoae.all.NEMultiBlocks;
 import cn.dancingsnow.neoecoae.multiblock.definition.MultiBlockDefinition;
 import cn.dancingsnow.neoecoae.multiblock.network.NENetworkSwitchUtil;
 import cn.dancingsnow.neoecoae.blocks.entity.crafting.ECOCraftingSystemBlockEntity;
@@ -100,6 +102,12 @@ public final class MultiBlockPlacementService {
                 continue;
             }
             BlockState existingState = level.getBlockState(worldPos);
+            if (definition == NEMultiBlocks.SMART_COOLING_WORKING_STATION
+                && targetState.is(NEBlocks.LARGE_INTEGRATED_WORKING_STATION_SMART_COOLING_MODULE.get())
+                && existingState.is(targetState.getBlock())) {
+                reusedBlockCount++;
+                continue;
+            }
             if (existingState.equals(targetState)
                     || (acceptsSwitch && worldPos.equals(switchPos)
                         && NENetworkSwitchUtil.isCompatibleSwitch(existingState, targetState))) {

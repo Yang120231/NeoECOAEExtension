@@ -1,5 +1,8 @@
 package cn.dancingsnow.neoecoae.integration.emi;
 
+import net.minecraft.resources.ResourceLocation;
+import dev.emi.emi.config.EmiConfig;
+import dev.emi.emi.api.EmiApi;
 import com.lowdragmc.lowdraglib.emi.ModularUIEmiHandlers;
 
 import cn.dancingsnow.neoecoae.NeoECOAE;
@@ -86,6 +89,14 @@ public final class ECOEmiPlugin implements EmiPlugin {
             screen.getGuiLeft(), screen.getGuiTop(), screen.getXSize(), screen.getYSize()));
         registry.addScreenBoundsProvider(ECOCraftConfirmScreen.class, screen -> new Bounds(
             screen.getGuiLeft(), screen.getGuiTop(), screen.getXSize(), screen.getYSize()));
+    }
+
+    public static boolean openLargeWorkstationRecipe(ResourceLocation source, int key, int scanCode) {
+        if (!EmiConfig.viewRecipes.matchesKey(key, scanCode)) return false;
+        var recipe = EmiApi.getRecipeManager().getRecipe(ECOEmiWorkstationRecipe.largeId(source));
+        if (recipe == null) return false;
+        EmiApi.displayRecipe(recipe);
+        return true;
     }
 
     static void registerRecipes(EmiRegistry registry, EmiRecipeCategory regular, EmiRecipeCategory large) {

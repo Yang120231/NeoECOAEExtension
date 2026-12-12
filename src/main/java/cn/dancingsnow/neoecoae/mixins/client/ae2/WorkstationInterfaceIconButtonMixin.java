@@ -1,6 +1,6 @@
 package cn.dancingsnow.neoecoae.mixins.client.ae2;
 
-import appeng.client.gui.Icon;
+import gto_ae.hooks.gui.IIcon;
 import appeng.client.gui.widgets.IconButton;
 import cn.dancingsnow.neoecoae.client.gui.workstation.WorkstationInterfaceArtwork;
 import net.minecraft.client.gui.GuiGraphics;
@@ -19,7 +19,7 @@ public abstract class WorkstationInterfaceIconButtonMixin extends Button {
         super(0, 0, 16, 16, Component.empty(), ignored -> {}, DEFAULT_NARRATION);
     }
 
-    @Shadow protected abstract Icon getIcon();
+    @Shadow protected abstract IIcon getIIcon();
     @Shadow protected abstract Item getItemOverlay();
 
     @Inject(method = "renderWidget", at = @At("HEAD"), cancellable = true, remap = true)
@@ -28,7 +28,7 @@ public abstract class WorkstationInterfaceIconButtonMixin extends Button {
         if (!WorkstationInterfaceArtwork.active()) return;
         var button = (IconButton) (Object) this;
         if (button.isHalfSize()) { width = 8; height = 8; }
-        WorkstationInterfaceArtwork.renderButton(button, getIcon(), getItemOverlay(), graphics, mouseX, mouseY);
+        WorkstationInterfaceArtwork.renderButton(button, getIIcon(), getItemOverlay(), graphics, mouseX, mouseY);
         callback.cancel();
     }
 }

@@ -1,13 +1,16 @@
 package cn.dancingsnow.neoecoae.gui.workstation;
 
+import cn.dancingsnow.neoecoae.blocks.entity.LargeWorkstationThermal;
+import cn.dancingsnow.neoecoae.config.NEClientConfig;
 import cn.dancingsnow.neoecoae.gui.common.ECOModularUI;
 import cn.dancingsnow.neoecoae.gui.common.GuideButton;
 import cn.dancingsnow.neoecoae.gui.common.HostSideButtonBar;
+import cn.dancingsnow.neoecoae.gui.crafting.CraftingListCard;
+import cn.dancingsnow.neoecoae.gui.crafting.CraftingTooltipCard;
 import cn.dancingsnow.neoecoae.gui.json.NeoUiJsonContext;
 import cn.dancingsnow.neoecoae.gui.theme.AETextures;
 import cn.dancingsnow.neoecoae.gui.theme.ECOIcon;
 import com.google.gson.JsonObject;
-import cn.dancingsnow.neoecoae.platform.ui.runtime.gui.slot.ItemHandlerSlot;
 import cn.dancingsnow.neoecoae.platform.ui.runtime.gui.sync.bindings.impl.DataBindingBuilder;
 import cn.dancingsnow.neoecoae.platform.ui.runtime.gui.texture.IGuiTexture;
 import cn.dancingsnow.neoecoae.platform.ui.runtime.gui.ui.ModularUI;
@@ -17,20 +20,22 @@ import cn.dancingsnow.neoecoae.platform.ui.runtime.gui.ui.elements.Button;
 import cn.dancingsnow.neoecoae.platform.ui.runtime.gui.ui.elements.ItemSlot;
 import cn.dancingsnow.neoecoae.platform.ui.runtime.gui.ui.event.HoverTooltips;
 import cn.dancingsnow.neoecoae.platform.ui.runtime.gui.ui.event.UIEvents;
-import cn.dancingsnow.neoecoae.platform.ui.runtime.gui.ui.event.UIEvent;
-import java.util.ArrayList;
+import cn.dancingsnow.neoecoae.platform.ui.runtime.gui.ui.rendering.GUIContext;
+import cn.dancingsnow.neoecoae.platform.ui.runtime.layout.TaffyPosition;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.function.BooleanSupplier;
 import java.util.function.IntFunction;
 import java.util.function.Supplier;
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.fluids.capability.IFluidHandler;
-import net.minecraftforge.items.IItemHandlerModifiable;
+import org.jetbrains.annotations.Nullable;
 
 /** Resource-defined geometry with a bounded synchronized task viewport. */
 public final class LargeWorkstationUI {
@@ -48,11 +53,106 @@ public final class LargeWorkstationUI {
         new ResourceLocation("neoecoae", "screens/workstation/large");
 
     public static ModularUI create(Config config, Player player) {
-        UIElement root = WorkstationUiJson.load(JSON_LAYOUT, new JsonContext(config, player));
+        return create(config, player, () -> false, null);
+    }
+
+    public static ModularUI create(Config config, Player player, BooleanSupplier fePreferred, Runnable togglePriority) {
+        return create(config, player, fePreferred, togglePriority, null);
+    }
+
+    public static ModularUI create(Config config, Player player, BooleanSupplier fePreferred, Runnable togglePriority,
+                                   IntFunction<CompoundTag> tasks) {
+        UIElement root = WorkstationUiJson.load(JSON_LAYOUT, new JsonContext(config, player, tasks));
         root.setOverflowVisible(true);
-        root.addChild(HostSideButtonBar.left(GuideButton.create(player,
-            "neoecoae:neoecoae_intro/large_integrated_working_station.md")));
+        var guide = GuideButton.create(player, "neoecoae:neoecoae_intro/large_integrated_working_station.md");
+        var panel = (LargeWorkstationPanel) root.selectId("large_workstation_content").findFirst().orElseThrow();
+        Supplier<CompoundTag> snapshot = () -> panel.getValue() instanceof CompoundTag tag ? tag : new CompoundTag();
+        var unit = temperatureUnitButton(snapshot);
+        root.addChild(togglePriority == null ? HostSideButtonBar.left(guide, unit)
+            : HostSideButtonBar.left(guide, powerPriorityButton(fePreferred, togglePriority, snapshot), unit));
         return ECOModularUI.create(root, player);
+    }
+
+    static Button powerPriorityButton(BooleanSupplier fePreferred, Runnable toggle, Supplier<CompoundTag> snapshot) {
+        Button button = HostSideButtonBar.createButton().noText();
+        button.setId("large-workstation-power-priority");
+        var card = new LargeWorkstationPowerPriorityCard(fePreferred.getAsBoolean());
+        var icon = new UIElement().style(style -> style.backgroundTexture(WorkstationTextures.powerPriority(fePreferred.getAsBoolean())));
+        icon.setId("power-priority-icon");
+        button.addChild(icon);
+        long[] acknowledgedClicks = {0};
+        button.setOnServerClick(event -> {
+            if (event.button == 0) {
+                toggle.run();
+                acknowledgedClicks[0]++;
+            }
+        });
+        button.setOnClick(event -> {
+            card.click();
+            icon.style(style -> style.backgroundTexture(WorkstationTextures.powerPriority(card.fePreferred())));
+        });
+        Supplier<Tag> priorityState = () -> {
+            var state = new CompoundTag();
+            state.putBoolean("fePreferred", fePreferred.getAsBoolean());
+            state.putLong("acknowledgedClicks", acknowledgedClicks[0]);
+            return state;
+        };
+        var synced = new BindableValue<>(priorityState.get());
+        synced.bind(DataBindingBuilder.tagS2C(priorityState).build());
+        synced.registerValueListener(value -> {
+            if (value instanceof CompoundTag state) card.receive(state);
+            icon.style(style -> style.backgroundTexture(WorkstationTextures.powerPriority(card.fePreferred())));
+        });
+        synced.setDisplay(false);
+        button.addChild(synced);
+        button.addEventListener(UIEvents.HOVER_TOOLTIPS,
+            event -> event.hoverTooltips = CraftingListCard.hover(card.builder(snapshot.get()).build()));
+        return button;
+    }
+
+    /** Client-local display unit; the server and its snapshot always use kelvin. */
+    static Button temperatureUnitButton(Supplier<CompoundTag> snapshot) {
+        Button button = HostSideButtonBar.createButton().noText();
+        button.setId("large-workstation-temperature-unit");
+        var label = new UIElement() {
+            @Override
+            public void drawBackgroundAdditional(GUIContext context) {
+                var font = Minecraft.getInstance().font;
+                String symbol = NEClientConfig.temperatureUnit().symbol();
+                float scale = Math.min(1f, 14f / Math.max(1, font.width(symbol)));
+                context.pose.pushPose();
+                context.pose.translate(getPositionX() + (getSizeWidth() - font.width(symbol) * scale) / 2,
+                    getPositionY() + (getSizeHeight() - font.lineHeight * scale) / 2 + 1, 0);
+                context.pose.scale(scale, scale, 1);
+                context.graphics.drawString(font, symbol, 0, 0, 0xFFF2F2F2, true);
+                context.pose.popPose();
+            }
+        };
+        label.setId("temperature-unit-label");
+        label.setAllowHitTest(false);
+        label.layout(layout -> layout.positionType(TaffyPosition.ABSOLUTE).left(0).top(0).width(16).height(16));
+        button.addChild(label);
+        button.setOnClick(event -> {
+            if (event.button == 0) NEClientConfig.cycleTemperatureUnit();
+        });
+        button.addEventListener(UIEvents.HOVER_TOOLTIPS,
+            event -> event.hoverTooltips = CraftingListCard.hover(temperatureUnitCard(snapshot.get()).build()));
+        return button;
+    }
+
+    static CraftingListCard.Builder temperatureUnitCard(CompoundTag state) {
+        var selected = NEClientConfig.temperatureUnit();
+        double kelvin = state.contains("temperature") ? state.getDouble("temperature") : LargeWorkstationThermal.MIN_TEMPERATURE;
+        var card = CraftingListCard.builder().minimumWidth(180)
+            .header(CraftingListCard.Glyph.THERMOMETER, Component.translatable("gui.neoecoae.workstation.temperature_unit"),
+                selected.title(), CraftingTooltipCard.ACCENT)
+            .space(3);
+        for (var unit : WorkstationTemperatureUnit.values()) {
+            int color = unit == selected ? CraftingTooltipCard.ACCENT : CraftingTooltipCard.MUTED;
+            card.row(null, color, unit.title(), Component.literal(unit.format(kelvin, 2)), color);
+        }
+        return card.divider().text(Component.translatable("gui.neoecoae.workstation.temperature_unit.hint"),
+            Component.empty(), CraftingTooltipCard.MUTED);
     }
 
     /** Advance before LDLib calculates transforms and resolves this frame's hovered element. */
@@ -60,11 +160,18 @@ public final class LargeWorkstationUI {
         for (var panel : ui.getElementsByType(LargeWorkstationPanel.class)) panel.advanceFrame();
     }
 
-    private record JsonContext(Config config, Player player) implements NeoUiJsonContext {
+    @Nullable
+    public static ResourceLocation taskRecipeAt(ModularUI ui, float screenX, float screenY) {
+        var hovered = ui.hitTestAtScreen(screenX, screenY);
+        var panel = hovered == null ? null : hovered.getFirstAncestorOfType(LargeWorkstationPanel.class);
+        return panel == null ? null : panel.taskRecipeAt(hovered);
+    }
+
+    private record JsonContext(Config config, Player player, IntFunction<CompoundTag> tasks) implements NeoUiJsonContext {
         @Override
         public UIElement createCustom(JsonObject node) {
             return switch (node.get("custom").getAsString()) {
-                case "content" -> new LargeWorkstationPanel(config, player);
+                case "content" -> new LargeWorkstationPanel(config, player, tasks);
                 case "player_inventory" -> playerInventory(node, player);
                 case "input_fluid" -> fluidGauge(config.fluids(), 0, "input");
                 case "output_fluid" -> fluidGauge(config.fluids(), 1, "output");
@@ -93,7 +200,6 @@ public final class LargeWorkstationUI {
     private static WorkstationFluidGauge fluidGauge(IFluidHandler fluids, int tank, String name) {
         return new WorkstationFluidGauge(fluids, tank, false, false).withTooltipRole(name);
     }
-
 
     public static Button settingButton(ECOIcon icon, Runnable action, Supplier<Component> tooltip) {
         return settingButton(AETextures.icon(icon), action, tooltip);

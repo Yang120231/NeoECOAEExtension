@@ -1,15 +1,17 @@
 package cn.dancingsnow.neoecoae.gui.workstation;
 
 import cn.dancingsnow.neoecoae.platform.JdkCompat;
+import appeng.api.stacks.AEFluidKey;
+
 import cn.dancingsnow.neoecoae.crafting.display.format.DisplayNumbers;
 
 import appeng.api.client.AEKeyRendering;
-import appeng.api.stacks.AEFluidKey;
 import cn.dancingsnow.neoecoae.blocks.entity.ECOLargeIntegratedWorkingStationBlockEntity;
 import cn.dancingsnow.neoecoae.blocks.entity.LargeWorkstationOverclock;
 import cn.dancingsnow.neoecoae.gui.crafting.CraftingListCard;
 import cn.dancingsnow.neoecoae.gui.crafting.CraftingTooltipCard;
 import cn.dancingsnow.neoecoae.blocks.entity.LargeWorkstationThermal;
+import cn.dancingsnow.neoecoae.config.NEClientConfig;
 import cn.dancingsnow.neoecoae.gui.common.HostText;
 import cn.dancingsnow.neoecoae.gui.workstation.LargeWorkstationUI.Config;
 import cn.dancingsnow.neoecoae.recipe.LargeWorkstationModule;
@@ -36,9 +38,11 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.fluids.FluidStack;
+import org.jetbrains.annotations.Nullable;
 
 /** Clipped three-row viewport with a small synchronized buffer for continuous scrolling. */
 final class LargeWorkstationPanel extends BindableValue<Tag> {
@@ -49,8 +53,6 @@ final class LargeWorkstationPanel extends BindableValue<Tag> {
     private static final int TASK_RUNNING = 0xFF55FF55;
     private static final int TASK_QUEUED = 0xFFFFFF55;
     private static final String PREFIX = "gui.neoecoae.workstation.";
-    /** Temperature scale colours: regular, then the 4 / 6 / 9 bands. */
-    private static final int[] BAND_COLORS = {0xFF8A7FA0, 0xFFA48AD0, 0xFFD08AC0, 0xFFF0A080};
     private final Config config;
     private final Player player;
     private final BindableValue<Integer> pageRequest = new BindableValue<>(0);
@@ -65,7 +67,7 @@ final class LargeWorkstationPanel extends BindableValue<Tag> {
     private long lastFrame;
     private float scrollbarGrabOffset;
 
-    LargeWorkstationPanel(Config config, Player player) {
+    LargeWorkstationPanel(Config config, Player player, java.util.function.IntFunction<CompoundTag> taskSnapshot) {
         super(new CompoundTag());
         this.config = config;
         this.player = player;
@@ -148,6 +150,16 @@ final class LargeWorkstationPanel extends BindableValue<Tag> {
         registerValueListener(this::read);
         read(config.snapshot().apply(0));
         bind(DataBindingBuilder.tagS2C(() -> config.snapshot().apply(serverOffset)).build());
+        if (taskSnapshot != null) {
+            var taskPage = new BindableValue<Tag>(taskSnapshot.apply(0));
+            taskPage.registerValueListener(value -> {
+                if (value instanceof CompoundTag page) readTasks(page);
+            });
+            taskPage.bind(DataBindingBuilder.tagS2C(() -> taskSnapshot.apply(serverOffset)).build());
+            taskPage.setDisplay(false);
+            addChild(taskPage);
+            readTasks(taskSnapshot.apply(0));
+        }
     }
 
     private Button toggle(String name, int x, Runnable action, Runnable secondaryAction, Supplier<HoverTooltips> tooltip) {
@@ -184,30 +196,35 @@ final class LargeWorkstationPanel extends BindableValue<Tag> {
         lines.add(tr("task_count", state.getInt("totalTasks")));
         if (state.getInt("totalTasks") > 0) lines.add(tr("task_source",
             LargeWorkstationModule.byName(state.getString("recipeModule")).title()));
-        if (state.getBoolean("ignoreUpgradeCards")) lines.add(tr("compat_all_unlocked").withStyle(ChatFormatting.GRAY));
         return lines;
     }
 
     private void read(Tag value) {
         state = value instanceof CompoundTag tag ? tag : new CompoundTag();
+        if (state.contains("tasks")) readTasks(state);
+        updateToggle(overclock, state.getBoolean("overclocked"));
+        updateToggle(cooling, state.getBoolean("activeCooling"));
+    }
+
+    private void readTasks(CompoundTag page) {
         HolderLookup.Provider registries = config.registries().get();
         List<Task> decoded = new ArrayList<>();
-        var entries = state.getList("tasks", Tag.TAG_COMPOUND);
+        var entries = page.getList("tasks", Tag.TAG_COMPOUND);
         for (int i = 0; i < Math.min(LargeWorkstationUI.SNAPSHOT_SIZE, entries.size()); i++) {
             CompoundTag entry = entries.getCompound(i);
             if (!entry.hasUUID("id")) continue;
-            decoded.add(new Task(entry.getUUID("id"), registries == null ? ItemStack.EMPTY
+            var recipeId = entry.contains("recipeId", Tag.TAG_STRING)
+                ? ResourceLocation.tryParse(entry.getString("recipeId")) : null;
+            decoded.add(new Task(entry.getUUID("id"), recipeId, registries == null ? ItemStack.EMPTY
                 : cn.dancingsnow.neoecoae.platform.nbt.NEStacks.read(registries, entry.getCompound("item")), registries == null ? FluidStack.EMPTY
                 : FluidStack.loadFluidStackFromNBT(entry.getCompound("fluid")), entry.getLong("amount"),
                 entry.getInt("progress"), entry.getString("status"), entry.getString("detail"), entry.getBoolean("returnable"),
                 entry.getBoolean("current"), LargeWorkstationModule.byName(entry.getString("module")),
                 entry.getInt("elapsedTicks"), entry.getInt("processingTicks")));
         }
-        int first = state.contains("taskOffset") ? state.getInt("taskOffset") : state.getInt("offset");
-        if (taskScroll.receive(state.getInt("totalTasks"), first, decoded.size())) tasks = List.copyOf(decoded);
+        int first = page.contains("taskOffset") ? page.getInt("taskOffset") : page.getInt("offset");
+        if (taskScroll.receive(page.getInt("totalTasks"), first, decoded.size())) tasks = List.copyOf(decoded);
         updateTaskRows();
-        updateToggle(overclock, state.getBoolean("overclocked"));
-        updateToggle(cooling, state.getBoolean("activeCooling"));
     }
 
     private static void updateToggle(Button button, boolean enabled) {
@@ -290,6 +307,14 @@ final class LargeWorkstationPanel extends BindableValue<Tag> {
 
     private Task task(int index) { return index < tasks.size() ? tasks.get(index) : null; }
 
+    @Nullable
+    ResourceLocation taskRecipeAt(UIElement hovered) {
+        for (int index = 0; index < tasks.size(); index++) {
+            if (hovered == taskRows[index] || hovered == returns[index]) return tasks.get(index).recipeId();
+        }
+        return null;
+    }
+
     private List<Component> taskTooltip(int index) {
         Task task = task(index);
         if (task == null) return List.of(title("empty_task"), hint("queue_empty_hint"));
@@ -297,7 +322,7 @@ final class LargeWorkstationPanel extends BindableValue<Tag> {
         lines.add(task.title().copy().withStyle(ChatFormatting.YELLOW));
         lines.add(tr(task.fluid().isEmpty() ? "task_amount" : "task_fluid_amount", HostText.expandedNumber(task.amount())));
         lines.add(tr("task_source", task.module().title()));
-        lines.add(Component.translatable(task.status()).withStyle(style -> style.withColor(task.statusColor() & 0xFFFFFF)));
+        lines.add(Component.translatable(task.status()).withStyle(style -> style.withColor(task.statusColor())));
         if (!task.detail().isEmpty()) lines.add(Component.translatable(task.detail()));
         lines.add(tr("progress", JdkCompat.clamp(task.progress(), 0, 200) / 2));
         if (task.processingTicks() > 0) lines.add(tr("task_duration", DisplayNumbers.grouped(task.elapsedTicks()), DisplayNumbers.grouped(task.processingTicks())));
@@ -317,11 +342,11 @@ final class LargeWorkstationPanel extends BindableValue<Tag> {
     }
 
     private HoverTooltips moduleCard() {
-        return CraftingListCard.hover(moduleCardBuilder(shiftDown()).build());
+        return CraftingListCard.hover(moduleCardBuilder().build());
     }
 
     /** GTO's native workstation uses one recipe source. */
-    CraftingListCard.Builder moduleCardBuilder(boolean expanded) {
+    CraftingListCard.Builder moduleCardBuilder() {
         return CraftingListCard.builder()
             .header(CraftingListCard.Glyph.PUZZLE, Component.literal("GTO"), Component.empty(), CraftingTooltipCard.MUTED)
             .row(null, CraftingTooltipCard.MUTED, card("recipe_source"), Component.literal("GTO"), CraftingTooltipCard.PRIMARY);
@@ -336,24 +361,19 @@ final class LargeWorkstationPanel extends BindableValue<Tag> {
         return CraftingListCard.hover(energyCardBuilder().build());
     }
 
-    /** Energy card: last-second usage and the internal AE buffer. */
+    /** Energy card: internal storage, AE-equivalent usage and physical FE consumption. */
     CraftingListCard.Builder energyCardBuilder() {
         long stored = (long) state.getDouble("energyStored"), capacity = (long) state.getDouble("energyCapacity");
-        double fraction = capacity > 0 ? (double) stored / capacity : 0;
         return CraftingListCard.builder()
-            .header(CraftingListCard.Glyph.BATTERY, card("energy_monitor"), card("last_second"), CraftingTooltipCard.MUTED)
-            .metricUnit(card("actual_energy"), Component.literal(DisplayNumbers.compact(state.getDouble("energyUsage"))),
-                CraftingTooltipCard.PRIMARY, Component.literal("AE/t"), CraftingTooltipCard.WARN)
-            .row(null, CraftingTooltipCard.MUTED, Component.translatable("gui.neoecoae.workstation.power_priority.peak"),
-                Component.literal(DisplayNumbers.compact(state.getDouble("energyPeak")) + " AE/t"), CraftingTooltipCard.PRIMARY)
+            .header(CraftingListCard.Glyph.BATTERY, card("energy_monitor"), Component.empty(), CraftingTooltipCard.MUTED)
             .row(null, CraftingTooltipCard.MUTED, card("internal_storage"),
-                card("ae_stored", HostText.ae2Amount(stored), HostText.ae2Amount(capacity)), CraftingTooltipCard.PRIMARY)
-            .bar(fraction, CraftingTooltipCard.WARN)
-            .row(null, CraftingTooltipCard.MUTED, Component.literal(HostText.percent(fraction))
-                    .withStyle(style -> style.withColor(CraftingTooltipCard.MUTED)),
-                card("ae_amount", CraftingTooltipCard.group(capacity)), CraftingTooltipCard.MUTED)
-            .divider()
-            .wrapped(CraftingListCard.Glyph.INFO, card("energy_footer"), CraftingTooltipCard.MUTED);
+                card("ae_stored", HostText.ae2Amount(stored), HostText.ae2Amount(capacity)), CraftingTooltipCard.ACCENT)
+            .row(null, CraftingTooltipCard.MUTED, card("actual_energy"),
+                card("ae_rate", DisplayNumbers.compact(state.getDouble("energyUsage"))), CraftingTooltipCard.WARN)
+            .row(null, CraftingTooltipCard.MUTED, card("fe_usage"),
+                card("fe_rate", DisplayNumbers.compact(state.getDouble("feUsage"))), CraftingTooltipCard.PRIMARY)
+            .row(null, CraftingTooltipCard.MUTED, card("fe_pending"),
+                card("fe_amount", DisplayNumbers.compact(state.getLong("feBuffer"))), CraftingTooltipCard.PRIMARY);
     }
 
     private HoverTooltips overclockCard(boolean toggle) {
@@ -370,19 +390,6 @@ final class LargeWorkstationPanel extends BindableValue<Tag> {
             .largeValue(card("parallel_limit"), CraftingTooltipCard.group(state.getLong("parallelCapacity")),
                 CraftingTooltipCard.PRIMARY)
             .row(null, CraftingTooltipCard.MUTED, card("recipe_energy"), Component.literal("×1"), CraftingTooltipCard.OK);
-        if (preheat) {
-            boolean running = state.getBoolean("preheating");
-            card.panel(CraftingListCard.Glyph.THERMOMETER, card("auto_preheat"),
-                card(running ? "preheat_running" : "preheat_off"),
-                running ? CraftingTooltipCard.WARN : CraftingTooltipCard.MUTED, List.of(
-                    new CraftingListCard.PanelLine(null, card("preheat_max_energy"), CraftingTooltipCard.MUTED,
-                        card("ae_rate", CraftingTooltipCard.group((long) LargeWorkstationThermal.PREHEAT_AE_PER_TICK)),
-                        CraftingTooltipCard.WARN),
-                    new CraftingListCard.PanelLine(null, card("preheat_stop"), CraftingTooltipCard.MUTED,
-                        Component.empty(), CraftingTooltipCard.MUTED)));
-        }
-        card.wrapped(CraftingListCard.Glyph.INFO,
-            tr(temperatureEnabled() ? "overclock_thermal_hint" : "overclock_coolant_hint"), CraftingTooltipCard.MUTED);
         if (toggle) {
             card.divider().text(mouseHint("mouse_left", "toggle_overclock"),
                 preheat ? mouseHint("mouse_right", "toggle_preheat") : Component.empty(), CraftingTooltipCard.MUTED);
@@ -393,12 +400,6 @@ final class LargeWorkstationPanel extends BindableValue<Tag> {
     private static Component mouseHint(String button, String action) {
         return Component.empty().append(card(button).withStyle(ChatFormatting.BOLD).withStyle(style -> style.withColor(CraftingTooltipCard.PRIMARY)))
             .append(" ").append(card(action).withStyle(style -> style.withColor(CraftingTooltipCard.MUTED)));
-    }
-
-    /** Client-only: whether Shift is held, false when no window exists (tests, early init). */
-    private static boolean shiftDown() {
-        var minecraft = net.minecraft.client.Minecraft.getInstance();
-        return minecraft != null && minecraft.getWindow() != null && net.minecraft.client.gui.screens.Screen.hasShiftDown();
     }
 
     private HoverTooltips temperatureCard() {
@@ -415,65 +416,53 @@ final class LargeWorkstationPanel extends BindableValue<Tag> {
         double temperature = state.getDouble("temperature");
         boolean overheated = state.getBoolean("overheated");
         var profile = LargeWorkstationOverclock.forTemperature(true, temperature);
-        long limit = overheated ? 0 : profile.maxParallelism();
-        int[] tiers = {2, 6, 9};
-        List<CraftingListCard.Band> bands = new ArrayList<>();
-        List<Component> ticks = new ArrayList<>();
-        List<CraftingListCard.Tile> tiles = new ArrayList<>();
-        ticks.add(Component.literal("0%"));
-        for (int i = 0; i < tiers.length; i++) {
-            var threshold = LargeWorkstationOverclock.forCoolingTier(tiers[i]);
-            int minimum = (int) threshold.minimumTemperature();
-            bands.add(new CraftingListCard.Band(minimum / 100.0, BAND_COLORS[i]));
-            ticks.add(Component.literal(minimum + "%"));
-            tiles.add(new CraftingListCard.Tile(Component.literal("≥" + minimum + "%"),
-                Component.literal(CraftingTooltipCard.group(threshold.maxParallelism())),
-                card("tile_caption", displayTier(tiers[i])), !overheated && profile.coolingTier() == tiers[i]));
-        }
-        bands.add(new CraftingListCard.Band(1.0, BAND_COLORS[tiers.length]));
-        ticks.add(Component.literal("100%"));
+        double parallelShare = state.contains("parallelMultiplier") ? state.getDouble("parallelMultiplier") : 1;
+        long limit = overheated ? 0 : Math.max(1, (long) Math.floor(profile.maxParallelism() * parallelShare));
 
         var card = CraftingListCard.builder()
             .header(CraftingListCard.Glyph.THERMOMETER, tr("temperature_setting"), temperatureBandName(),
                 overheated ? CraftingListCard.DANGER : CraftingTooltipCard.MUTED)
-            .metrics(card("current_temperature"), Component.literal(precise(temperature) + "%"),
+            .metrics(card("current_temperature"), Component.literal(unit().format(temperature, 2)),
                 overheated ? CraftingListCard.DANGER : CraftingTooltipCard.ACCENT,
                 card("current_parallel"), Component.literal(CraftingTooltipCard.group(limit)), CraftingTooltipCard.PRIMARY)
-            .scale(bands, temperature / 100.0, ticks)
-            .divider()
-            .section(card("band_unlock"))
-            .tiles(tiles)
-            .divider()
+            .space(2)
             .row(null, CraftingTooltipCard.MUTED, card("net_change"),
-                card("rate", signedRate(state.getDouble("temperatureChangePerSecond"))), CraftingTooltipCard.PRIMARY);
+                card("rate", unit().formatSigned(state.getDouble("temperatureChangePerSecond"), 2), unit().symbol()),
+                CraftingTooltipCard.PRIMARY);
         rateRow(card, "processing", "+", state.getDouble("processingHeatPerSecond"), CraftingTooltipCard.WARN, true);
         rateRow(card, "preheat", "+", state.getDouble("preheatPerSecond"), CraftingTooltipCard.WARN, false);
         rateRow(card, "cooling", "-", state.getDouble("coolingPerSecond"), CraftingTooltipCard.CYAN, true);
         rateRow(card, "natural", "-", state.getDouble("naturalCoolingPerSecond"), CraftingTooltipCard.CYAN, false);
-        int recoverySeconds = LargeWorkstationThermal.RECOVERY_TICKS / 20;
+        double energyShare = state.contains("energyMultiplier") ? state.getDouble("energyMultiplier") : 1;
+        if (!overheated && energyShare > 1) {
+            card.banner(CraftingListCard.Glyph.WARNING, tr("status_overheat_penalty"),
+                tr("overheat_penalty_detail", DisplayNumbers.decimal(energyShare, 2),
+                    DisplayNumbers.decimal(state.getDouble("speedMultiplier") * 100, 0) + "%",
+                    DisplayNumbers.decimal(parallelShare * 100, 0) + "%"),
+                CraftingTooltipCard.WARN, CraftingListCard.WARN_BACKGROUND);
+        }
+        if (LargeWorkstationThermal.mediumRules()) {
+            card.row(null, CraftingTooltipCard.MUTED, card("overheat_range"),
+                card("overheat_range_value", unit().format(LargeWorkstationThermal.PENALTY_START_TEMPERATURE, 0),
+                    unit().format(LargeWorkstationThermal.overheatTemperature(), 0)), CraftingTooltipCard.MUTED);
+        }
         if (overheated) {
+            int recoverySeconds = LargeWorkstationThermal.RECOVERY_TICKS / 20;
             card.banner(CraftingListCard.Glyph.WARNING, tr("status_overheated"),
                 tr("recovery_progress", decimal(state.getInt("recoveryTicks") / 20.0), recoverySeconds),
                 CraftingListCard.DANGER, CraftingListCard.DANGER_BACKGROUND);
-        } else {
-            card.banner(CraftingListCard.Glyph.WARNING, card("overheat_warning"), card("overheat_recovery", recoverySeconds),
-                CraftingListCard.DANGER, CraftingListCard.DANGER_BACKGROUND);
         }
-        return card.text(card("temperature_footer"), Component.empty(), CraftingTooltipCard.MUTED);
+        return card;
     }
 
     private static void rateRow(CraftingListCard.Builder card, String key, String sign, double value, int color, boolean always) {
         if (!always && !(value > 0)) return;
         card.row(null, CraftingTooltipCard.MUTED, card(key).withStyle(style -> style.withColor(CraftingTooltipCard.MUTED)),
-            card("rate_short", sign + precise(value)), color);
+            card("rate_short", sign + unit().formatDifference(value, 2), unit().symbol()), color);
     }
 
     /** Active cooling card; {@code toggle} adds the left-click hint shown on the toggle button. */
     private HoverTooltips coolingCard(boolean toggle) {
-        return CraftingListCard.hover(coolingCardBuilder(toggle).build());
-    }
-
-    CraftingListCard.Builder coolingCardBuilder(boolean toggle) {
         boolean enabled = state.getBoolean("activeCooling");
         boolean smart = state.getBoolean("smartCooling");
         var card = CraftingListCard.builder()
@@ -485,34 +474,32 @@ final class LargeWorkstationPanel extends BindableValue<Tag> {
                 CraftingTooltipCard.WARN, CraftingListCard.WARN_BACKGROUND);
         }
         if (smart) {
-            int target = state.getInt("coolingTarget");
-            card.metric(card("target_temperature"), Component.literal(target + "%"), CraftingTooltipCard.CYAN,
+            double target = state.getDouble("coolingTarget");
+            card.metric(card("target_temperature"), Component.literal(unit().format(target, 2)), CraftingTooltipCard.CYAN,
                     card("smart_constant"), CraftingTooltipCard.MUTED)
-                .bar(target / 100.0, CraftingTooltipCard.CYAN);
+                .space(2);
         }
         boolean supplied = state.getInt("coolantTier") > 0;
-        card.divider()
-            .row(null, CraftingTooltipCard.MUTED, tr("coolant"), supplied ? coolantTitle() : card("coolant_unsupplied"),
+        card.row(null, CraftingTooltipCard.MUTED, tr("coolant"), supplied ? coolantTitle() : card("coolant_unsupplied"),
                 supplied ? CraftingTooltipCard.CYAN : CraftingTooltipCard.WARN);
         if (temperatureEnabled()) {
             double circulation = smart
                 ? (double) state.getInt("coolantPerTick") / LargeWorkstationThermal.COOLANT_PER_TICK : 1;
             card.row(null, CraftingTooltipCard.MUTED, card("actual_cooling"),
-                    card("rate", precise(state.getDouble("coolingPerSecond"))), CraftingTooltipCard.PRIMARY)
-                .row(null, CraftingTooltipCard.MUTED, card("cooling_capacity"), card("rate",
-                    precise(LargeWorkstationThermal.coolingPerSecond(state.getInt("coolantTier")) * circulation)),
+                    card("rate", unit().formatDifference(state.getDouble("coolingPerSecond"), 2), unit().symbol()),
+                    CraftingTooltipCard.PRIMARY)
+                .row(null, CraftingTooltipCard.MUTED, card("cooling_capacity"), card("rate", unit().formatDifference(
+                    LargeWorkstationThermal.coolingPerSecond(state.getInt("coolantTier"), state.getDouble("temperature")) * circulation, 2), unit().symbol()),
                     CraftingTooltipCard.PRIMARY);
         }
-        card.divider();
+        if (smart || toggle) {
+            card.space(2);
+        }
         if (smart) {
             card.row(null, CraftingTooltipCard.MUTED,
                 card("energy", CraftingTooltipCard.group(ECOLargeIntegratedWorkingStationBlockEntity.SMART_COOLING_AE_PER_TICK))
                     .withStyle(style -> style.withColor(CraftingTooltipCard.MUTED)),
                 card("coolant_usage", CraftingTooltipCard.group(state.getInt("coolantPerTick"))), CraftingTooltipCard.MUTED);
-        } else {
-            card.text(tr(temperatureEnabled() ? "cooling_thermal_hint" : "cooling_coolant_hint"), Component.empty(),
-                    CraftingTooltipCard.MUTED)
-                .text(tr("cooling_preheat_hint"), Component.empty(), CraftingTooltipCard.MUTED);
         }
         MutableComponent hint = Component.empty();
         if (toggle) hint.append(card("toggle_hint"));
@@ -521,10 +508,11 @@ final class LargeWorkstationPanel extends BindableValue<Tag> {
             hint.append(card("smart_hint"));
         }
         if (!hint.getString().isEmpty()) card.text(hint, Component.empty(), CraftingTooltipCard.MUTED);
-        return card;
+        return CraftingListCard.hover(card.build());
     }
 
     private LargeWorkstationModule module() { return LargeWorkstationModule.byName(state.getString("module")); }
+
     private boolean temperatureEnabled() {
         return !state.contains("temperatureEnabled") || state.getBoolean("temperatureEnabled");
     }
@@ -571,14 +559,9 @@ final class LargeWorkstationPanel extends BindableValue<Tag> {
     @Override
     public void drawBackgroundAdditional(GUIContext context) {
         var module = module();
-        if (module != LargeWorkstationModule.REGULAR) sprite(context, WorkstationTextures.module(module), 6, 6, 15, 15);
         text(context, Component.translatable("block.neoecoae.large_integrated_working_station"), 25, 9, 115, 0.85f, TEXT);
         text(context, tr("queue_heading"), 9, 28, 72, 0.7f, TEXT);
         text(context, Component.literal("GTO"), 176, 28, 69, 0.7f, TEXT);
-        // The atlas alpha matches the baked circuit exactly; retain the chip and its original shadow.
-        if (module != LargeWorkstationModule.REGULAR) {
-            sprite(context, WorkstationTextures.circuit(module), WorkstationTextures.CIRCUIT_X, WorkstationTextures.CIRCUIT_Y, 28, 28);
-        }
         text(context, module.shortTitle(), 181, 41, 35, 0.75f, 0xFFF2F2F2);
         if (tasks.isEmpty()) {
             centeredText(context, tr("empty_task"), 9, 65, 69, 0.8f, TEXT);
@@ -600,22 +583,26 @@ final class LargeWorkstationPanel extends BindableValue<Tag> {
         centeredText(context, tr("energy_short"), 189, 70, 12, 0.65f, TEXT);
         centeredText(context, tr("input_short"), 203, 70, 20, 0.7f, TEXT);
         centeredText(context, tr("output_short"), 226, 70, 20, 0.7f, TEXT);
-        int heatHeight = 7 + (int) Math.round(39 * ratio(temperatureEnabled() ? state.getDouble("temperature") : 0, 100));
+        int heatHeight = 7 + (int) Math.round(39 * ratio(temperatureEnabled()
+            ? state.getDouble("temperature") - LargeWorkstationThermal.MIN_TEMPERATURE : 0, LargeWorkstationThermal.temperatureSpan()));
         sprite(context, WorkstationTextures.widget(8, 207 - heatHeight, 10, heatHeight), 175, 124 - heatHeight, 10, heatHeight);
-        int energyHeight = (int) Math.round(46 * ratio(state.getDouble("energyUsage"), state.getDouble("energyScale")));
+        int energyHeight = (int) Math.round(46 * ratio(state.getDouble("energyStored"), state.getDouble("energyScale")));
         if (energyHeight > 0) sprite(context, WorkstationTextures.widget(0, 207 - energyHeight, 8, energyHeight),
             192, 124 - energyHeight, 8, energyHeight);
-        sprite(context, WorkstationTextures.temperatureIcon(temperatureEnabled() ? state.getDouble("temperature") : 0), 180, 136, 12, 12);
+        sprite(context, WorkstationTextures.temperatureIcon(temperatureEnabled() ? state.getDouble("temperature")
+            : LargeWorkstationThermal.MIN_TEMPERATURE), 180, 136, 12, 12);
         if (state.getInt("coolantTier") > 0) sprite(context, WorkstationTextures.coolingIcon(state.getInt("coolantTier")), 180, 161, 12, 12);
         if (state.getBoolean("overclocked")) sprite(context, WorkstationTextures.widget(24, 87, 12, 12), 180, 186, 12, 12);
         int band = WorkstationTextures.temperatureBand(state.getDouble("temperature"));
         text(context, temperatureEnabled() ? state.getBoolean("overheated") ? tr("status_overheated")
             : band == 0 ? tr("band_regular") : tr("band", band) : tr("coolant_mode"),
             198, 134, 44, 0.75f, state.getBoolean("overheated") ? WARNING : TEXT);
-        text(context, temperatureEnabled() ? tr("temperature_short", decimal(state.getDouble("temperature"))) : tr("thermal_disabled_short"),
+        text(context, temperatureEnabled() ? tr("temperature_short", unit().format(state.getDouble("temperature"), 1))
+            : tr("thermal_disabled_short"),
             198, 144, 44, 0.65f, MUTED);
         text(context, coolingName(), 198, 159, 44, 0.75f, TEXT);
-        text(context, temperatureEnabled() ? tr("cooling_rate_short", precise(state.getDouble("coolingPerSecond")))
+        text(context, temperatureEnabled() ? tr("cooling_rate_short",
+                unit().formatDifference(state.getDouble("coolingPerSecond"), 2), unit().symbol())
             : tr("thermal_disabled_short"), 198, 169, 44, 0.65f, state.getDouble("coolingPerSecond") > 0 ? SUCCESS : MUTED);
         text(context, tr(state.getBoolean("overclocked") ? "overclock_on" : "overclock_off"),
             198, 184, 44, 0.75f, state.getBoolean("overclocked") ? SUCCESS : TEXT);
@@ -641,26 +628,26 @@ final class LargeWorkstationPanel extends BindableValue<Tag> {
     private void drawTask(GUIContext context, Task task, int row) {
         int y = 38 + row * 26;
         sprite(context, WorkstationTextures.widget(0, 62, 69, 24), 9, y, 69, 24);
-        if (!task.item().isEmpty()) context.graphics.renderItem(task.item(), Math.round(getPositionX()) + 13, Math.round(getPositionY()) + y + 3);
+        if (!task.item().isEmpty()) context.graphics.renderItem(task.item(), Math.round(getPositionX()) + 13, Math.round(getPositionY()) + y + 4);
         else if (!task.fluid().isEmpty()) {
             // AE2 blits fluids immediately; submit the buffered card background before drawing its icon.
             context.graphics.flush();
             context.pose.pushPose();
-            context.pose.translate(getPositionX() + 13, getPositionY() + y + 3, 0);
+            context.pose.translate(getPositionX() + 13, getPositionY() + y + 4, 0);
             AEKeyRendering.drawInGui(Minecraft.getInstance(), context.graphics, 0, 0, AEFluidKey.of(task.fluid()));
             context.pose.popPose();
         }
-        wrappedText(context, task.title(), 33, y + 1, 43, 0.6f, 2, TEXT);
-        centeredText(context, Component.literal("×" + number(task.amount())), 12, y + 19, 18, 0.5f, MUTED);
-        int detailWidth = task.returnable() ? 30 : 43;
+        text(context, task.title(), 33, y + 1, 43, 0.7f, TEXT);
+        text(context, Component.literal("×" + number(task.amount())), 33, y + 8, 23, 0.6f, MUTED);
         text(context, tr(!task.current() ? "task_queued" : task.progress() >= 200 ? "task_output"
-            : task.problem() ? "status_paused" : "status_running"), 33, y + 13, detailWidth, 0.55f, task.statusColor());
+            : task.problem() ? "status_paused" : "status_running"), 58, y + 8, 18, 0.55f, task.statusColor());
         // A recessed three-pixel track stays visible even for queued tasks at zero progress.
-        fill(context, 33, y + 20, detailWidth, 3, 0xFF413F54);
-        fill(context, 34, y + 21, detailWidth - 2, 1, 0xFF696D88);
-        int progress = task.progress() <= 0 ? 0 : Math.max(1, (int) Math.round((detailWidth - 2) * ratio(task.progress(), 200)));
+        fill(context, 33, y + 17, 30, 4, 0xFF413F54);
+        fill(context, 34, y + 18, 28, 2, 0xFF696D88);
+        int progress = task.progress() <= 0 ? 0 : Math.max(1, (int) Math.round(28 * ratio(task.progress(), 200)));
         if (progress > 0) {
-            fill(context, 34, y + 21, progress, 1, task.progress() >= 200 ? 0xFFB3F1D8 : 0xFFFFB6E7);
+            fill(context, 34, y + 18, progress, 2, task.progress() >= 200 ? 0xFF57CDAE : 0xFFED7CCC);
+            fill(context, 34, y + 18, progress, 1, task.progress() >= 200 ? 0xFFB3F1D8 : 0xFFFFB6E7);
         }
     }
 
@@ -700,26 +687,9 @@ final class LargeWorkstationPanel extends BindableValue<Tag> {
     private void centeredText(GUIContext context, Component value, int x, int y, int width, float scale, int color) {
         drawText(context, value, x, y, width, scale, color, true);
     }
-    private void wrappedText(GUIContext context, Component value, int x, int y, int width, float scale, int maxLines, int color) {
-        var font = Minecraft.getInstance().font;
-        var lines = font.getSplitter().splitLines(value, Math.max(1, (int) (width / scale)), value.getStyle());
-        if (lines.size() > maxLines && scale > 0.5f) {
-            scale = 0.5f;
-            lines = font.getSplitter().splitLines(value, Math.max(1, (int) (width / scale)), value.getStyle());
-        }
-        int lineHeight = (int) Math.ceil(font.lineHeight * scale);
-        for (int line = 0; line < Math.min(lines.size(), maxLines); line++) {
-            String text = lines.get(line).getString();
-            if (line == maxLines - 1 && lines.size() > maxLines) text += "…";
-            text(context, Component.literal(text), x, y + line * lineHeight, width, scale, color);
-        }
-    }
     private void drawText(GUIContext context, Component value, int x, int y, int width, float scale, int color, boolean centered) {
         var font = Minecraft.getInstance().font;
         String text = value.getString();
-        // Fit labels before shortening them, while retaining a readable lower bound.
-        float fittedScale = width / (float) Math.max(1, font.width(text));
-        scale = Math.min(scale, Math.max(Math.min(scale, 0.5f), fittedScale));
         int available = Math.max(1, (int) (width / scale));
         if (font.width(text) > available) text = font.plainSubstrByWidth(text, Math.max(0, available - font.width("…"))) + "…";
         context.pose.pushPose();
@@ -736,20 +706,16 @@ final class LargeWorkstationPanel extends BindableValue<Tag> {
     private static MutableComponent card(String key, Object... args) { return tr("card." + key, args); }
     private static Component title(String key) { return tr(key).withStyle(ChatFormatting.YELLOW); }
     private static Component hint(String key) { return tr(key).withStyle(ChatFormatting.GRAY); }
-    private static Component settingState(boolean enabled) {
-        return tr(enabled ? "enabled" : "disabled").withStyle(enabled ? ChatFormatting.GREEN : ChatFormatting.GRAY);
-    }
     private static String decimal(double value) { return DisplayNumbers.decimal(value, 1); }
-    private static String precise(double value) { return DisplayNumbers.decimal(value, 2); }
-    private static String signedRate(double value) {
-        return DisplayNumbers.signedDecimal(value, 2);
-    }
+    private static WorkstationTemperatureUnit unit() { return NEClientConfig.temperatureUnit(); }
     private static String number(long value) {
         return DisplayNumbers.compact(Math.max(0L, value));
     }
 
-    private record Task(UUID id, ItemStack item, FluidStack fluid, long amount, int progress, String status, String detail,
-                        boolean returnable, boolean current, LargeWorkstationModule module, int elapsedTicks, int processingTicks) {
+    private record Task(UUID id, @Nullable ResourceLocation recipeId, ItemStack item, FluidStack fluid, long amount,
+                        int progress, String status, String detail,
+                        boolean returnable, boolean current, LargeWorkstationModule module,
+                        int elapsedTicks, int processingTicks) {
         Component title() { return !item.isEmpty() ? item.getHoverName() : !fluid.isEmpty() ? fluid.getDisplayName() : tr("empty_task"); }
         boolean problem() { return current && !status.isEmpty() && !status.endsWith(".none") && !status.equals(PREFIX + "task_output"); }
         int statusColor() {

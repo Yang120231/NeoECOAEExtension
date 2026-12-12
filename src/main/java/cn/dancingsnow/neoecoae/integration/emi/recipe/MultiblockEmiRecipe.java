@@ -1,5 +1,6 @@
 package cn.dancingsnow.neoecoae.integration.emi.recipe;
 
+import cn.dancingsnow.neoecoae.all.NEMultiBlocks;
 import cn.dancingsnow.neoecoae.integration.xei.multiblock.MultiBlockInfoWrapper;
 import cn.dancingsnow.neoecoae.multiblock.definition.MultiBlockContext;
 import cn.dancingsnow.neoecoae.multiblock.definition.MultiBlockDefinition;
@@ -51,7 +52,10 @@ public class MultiblockEmiRecipe extends ModularUIEMIRecipe {
 
     @Override
     public @Nullable ResourceLocation getId() {
-        return definition.getOwner().unwrapKey().map(key -> key.location().withPrefix("/")).orElse(null);
+        return definition.getOwner().unwrapKey().map(key -> {
+            var id = key.location().withPrefix("/");
+            return definition == NEMultiBlocks.SMART_COOLING_WORKING_STATION ? id.withSuffix("/smart_cooling") : id;
+        }).orElse(null);
     }
 
     @Override

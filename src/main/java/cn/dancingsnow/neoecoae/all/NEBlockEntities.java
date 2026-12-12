@@ -1,5 +1,6 @@
 package cn.dancingsnow.neoecoae.all;
 
+import cn.dancingsnow.neoecoae.blocks.entity.ECOLargeIntegratedWorkingStationCasingBlockEntity;
 import appeng.blockentity.AEBaseBlockEntity;
 import cn.dancingsnow.neoecoae.api.ECOTier;
 import cn.dancingsnow.neoecoae.api.IECOTier;
@@ -414,7 +415,7 @@ public class NEBlockEntities {
         .<ECOMachineCasingBlockEntity<NEIntegratedWorkingStationCluster>, NEIntegratedWorkingStationCluster>blockEntityClusterElement(
             "large_integrated_working_station_casing",
             NEIntegratedWorkingStationClusterCalculator::new,
-            ECOMachineCasingBlockEntity::new
+            ECOLargeIntegratedWorkingStationCasingBlockEntity::new
         )
         .forBlock(NEBlocks.LARGE_INTEGRATED_WORKING_STATION_CASING)
         .validBlock(NEBlocks.LARGE_INTEGRATED_WORKING_STATION_CASING)
