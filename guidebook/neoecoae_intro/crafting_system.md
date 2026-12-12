@@ -234,3 +234,5 @@ The interface displays:
 - Every FX Worker is exactly one physical lane. Exchange changes its batch size through the shared `M = 2a + 8b` multiplier and does not create more lanes.
 - Higher-tier parallel cores increase structural processing capacity and can raise overflow overclock
 - Ensure the output hatch has space for used coolant to avoid system shutdown
+
+Click **Transfer Network Patterns** at the destination interface to move crafting patterns from active providers and physical bus slots in other ECO crafting groups on the same ME network. A standalone host is its own group. Linked hosts share one destination, and patterns already in that group stay in their slots.
