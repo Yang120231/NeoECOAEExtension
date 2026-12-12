@@ -2,6 +2,7 @@
 navigation:
   title: ECO 存储系统
   icon: neoecoae:storage_system_l9
+  position: 20
   parent: neoecoae_intro/index.md
 item_ids:
   - neoecoae:storage_system_l4
@@ -20,70 +21,99 @@ item_ids:
   - neoecoae:eco_fluid_storage_cell_16m
   - neoecoae:eco_fluid_storage_cell_64m
   - neoecoae:eco_fluid_storage_cell_256m
+  - neoecoae:eco_infinite_cell_component
 ---
 
-# ECO 存储系统
+# ECO 存储子系统
 
-<GameScene zoom="4" interactive={true}>
+# 什么是 ECO 存储子系统
+
+相当于多方块结构的<ItemLink id="ae2:drive" />，用于存储大量资源
+
+它的**长度可变**，拥有 3 种等级，用户可以选择最适合自己的建造
+
+# 选择存储子系统的等级
+
+<Row>
+  <BlockImage id="neoecoae:storage_system_l4" scale="2"></BlockImage>
+  <BlockImage id="neoecoae:storage_system_l6" scale="2"></BlockImage>
+  <BlockImage id="neoecoae:storage_system_l9" scale="2"></BlockImage>
+</Row>
+
+ECO 存储子系统 分为 L4、L6 和 L9 三个等级，由**存储子系统主机**的等级决定
+
+高级别的主机可以搭配低级的能量元件，但低级别的主机**不可以**搭配高级的能量元件
+
+# 建造 ECO 存储子系统
+
+以 L9 级别为例，结构必需的方块如下：
+
+<ItemGrid>
+  <ItemIcon id="neoecoae:storage_system_l9" />
+  <ItemIcon id="neoecoae:storage_interface" />
+  <ItemIcon id="neoecoae:eco_drive" />
+  <ItemIcon id="neoecoae:energy_cell_l9" />
+  <ItemIcon id="neoecoae:storage_vent" />
+  <ItemIcon id="neoecoae:storage_casing" />
+</ItemGrid>
+
+> 在 EMI 中查看结构预览和所需材料。
+
+将方块按下图搭建，即可建成 ECO 存储子系统
+
+<Row>
+<GameScene zoom="2" interactive={true}>
   <ImportStructure src="../scenes/store_min.nbt" />
   <IsometricCamera yaw="45" pitch="30" />
+  <BoxAnnotation min="0 0 3" max="2 3 4" color="#FFD700" thickness="0.04">
+    扩建时复制这块结构即可
+  </BoxAnnotation>
 </GameScene>
+<GameScene zoom="1.5" interactive={true}>
+  <ImportStructure src="../scenes/store_max.nbt" />
+  <IsometricCamera yaw="65" pitch="30" />
+  <BoxAnnotation min="0 0 3" max="2 3 14" color="#FFD700" thickness="0.04">
+  </BoxAnnotation>
+</GameScene>
+</Row>
 
-ECO 存储系统为 ME 网络提供大容量存储。上方是最小结构，可以旋转查看各个部件的位置；需要更多容量时，再沿长度方向扩展驱动器和能量元件。
+可以使用**主机**里的[多方块搭建](multiblock_builder.md)功能，自动搭建结构，其甚至支持镜像建造
 
-## 先把结构搭起来
+# 装入存储矩阵
 
-<ItemGrid>
-</ItemGrid>
+存储子系统**无法使用**常规的存储元件，必须使用 **ECO 存储矩阵**
 
-主机决定整套结构的等级，<ItemLink id="neoecoae:eco_drive" /> 用于放置 ECO 存储矩阵。高密度能量元件（<ItemLink id="neoecoae:energy_cell_l4" />、<ItemLink id="neoecoae:energy_cell_l6" />、<ItemLink id="neoecoae:energy_cell_l9" />）提供能量存储，等级必须与主机匹配。
-
-<ItemLink id="neoecoae:storage_interface" /> 负责接入 ME 网络，<ItemLink id="neoecoae:storage_vent" /> 用于热量管理，<ItemLink id="neoecoae:storage_casing" /> 补齐结构框架。
-
-搭建时先让主机朝外，再按场景确定各部件位置：
-
-1. 用结构外壳搭出主机周围的框架，留出右方和右后方。
-2. 在主机左后方放置通讯接口。
-3. 在主机右侧水平排列驱动器。
-4. 每一纵列驱动器背面，上下各放一个能量元件，中间放散热器。
-5. 用外壳补齐剩余结构。
-
-扩建时继续添加驱动器和能量元件。使用主机 UI 内的搭建按钮设置长度和镜像，然后开始搭建以补齐缺失方块。
-
-## 主机等级
-
-| 等级 | 控制器 | 基础矩阵容量 | 每个能量元件容量 |
-|------|--------|----------|----------|
-| L4 | <ItemLink id="neoecoae:storage_system_l4" /> | 每单元16 MiB | 10,000,000 AE |
-| L6 | <ItemLink id="neoecoae:storage_system_l6" /> | 每单元64 MiB | 100,000,000 AE |
-| L9 | <ItemLink id="neoecoae:storage_system_l9" /> | 每单元256 MiB | 1,000,000,000 AE |
-
-三个等级分别对应入门的 L4、中级的 L6 和顶级的 L9，稀有度依次为罕见、稀有、史诗。准备材料时，把主机、能量元件和要使用的存储矩阵一起考虑。
-
-## 装入存储矩阵
-
-物品和流体矩阵都放入驱动器。两类矩阵各有 16 MiB、64 MiB、256 MiB 三档：
+高级子系统可以使用低级的存储矩阵，但低级子系统**不可以**使用高级的存储矩阵
 
 <ItemGrid>
+  <ItemIcon id="neoecoae:eco_item_storage_cell_16m" />
+  <ItemIcon id="neoecoae:eco_item_storage_cell_64m" />
+  <ItemIcon id="neoecoae:eco_item_storage_cell_256m" />
+  <ItemIcon id="neoecoae:eco_fluid_storage_cell_16m" />
+  <ItemIcon id="neoecoae:eco_fluid_storage_cell_64m" />
+  <ItemIcon id="neoecoae:eco_fluid_storage_cell_256m" />
 </ItemGrid>
 
-| 容量 | 物品矩阵 | 流体矩阵 |
-|------|----------|----------|
-| 16 MiB | <ItemLink id="neoecoae:eco_item_storage_cell_16m" /> | <ItemLink id="neoecoae:eco_fluid_storage_cell_16m" /> |
-| 64 MiB | <ItemLink id="neoecoae:eco_item_storage_cell_64m" /> | <ItemLink id="neoecoae:eco_fluid_storage_cell_64m" /> |
-| 256 MiB | <ItemLink id="neoecoae:eco_item_storage_cell_256m" /> | <ItemLink id="neoecoae:eco_fluid_storage_cell_256m" /> |
+# 接入 ME 网络
 
+<BlockImage id="neoecoae:storage_interface" scale="2"></BlockImage>
 
-## 接入 ME 网络
-
-结构形成后，通过通讯接口连接 ME 网络，就能从网络中的终端访问已存入的物品和流体。主机界面会显示当前能量存储水平和能量容量百分比。
-
-<SubPages icons={true} />
-
+子系统通过<ItemLink id="neoecoae:storage_interface" />连接 ME 网络
 
 通讯 IO 端口默认使用存储模式，向 ME 网络开放本机矩阵。输入模式将网络库存转入本机，输出模式将本机库存转入其他网络存储。27 格过滤列表为空时允许全部，设置后仅转移完整资源键匹配的资源；手持样本左键设置、右键清空，样本不消耗。液体容器默认选择流体，按住 Shift 选择容器物品。
 
 “忽略创造盘吸入”默认开启，仅影响输入；“排除存储总线容器”默认开启，对输入和输出均生效。接收侧需有足够的兼容存储容量。容量使用率与资源分布分别表示空间占用和库存组成，悬停可查看完整数量。
+
+# 无限存储模式
+
+<ItemImage id="neoecoae:eco_infinite_cell_component" scale="2" />
+
+在发展的后期阶段可以获得可无限存储的存储子系统：
+1. 搭建 L9 存储子系统
+2. 在主机放入 64 个 <ItemLink id="neoecoae:eco_infinite_cell_component" />
+3. 放入 12 个 L9 级别的空置的常规**存储矩阵**
+
+成型后，必须维持成形条件，否则退出无限存储模式
 
 ## 恢复无限存储域
 

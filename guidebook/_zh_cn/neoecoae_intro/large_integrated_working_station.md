@@ -2,79 +2,42 @@
 navigation:
   title: 大型集成工作站
   icon: neoecoae:integrated_working_station
-  position: 21
+  position: 24
   parent: neoecoae_intro/index.md
 item_ids:
-  - neoecoae:cryogenic_aluminum_alloy_casing
-  - neoecoae:phase_change_air_cooler
   - neoecoae:large_integrated_working_station_casing
   - neoecoae:large_integrated_working_station_input_hatch
   - neoecoae:large_integrated_working_station_smart_cooling_module
   - neoecoae:large_integrated_working_station_output_hatch
   - neoecoae:large_integrated_working_station_interface
+  - neoecoae:integrated_working_station_module_empty
 ---
 
 # 大型集成工作站
 
-<GameScene interactive={true} fullWidth={true} zoom="3">
-  <Block id="neoecoae:large_integrated_working_station_casing" p:formed="true" p:invisible="true" x="0" y="0" z="0"></Block>
-  <Block id="neoecoae:large_integrated_working_station_casing" p:formed="true" p:invisible="true" x="1" y="0" z="0"></Block>
-  <Block id="neoecoae:large_integrated_working_station_casing" p:formed="true" p:invisible="true" x="2" y="0" z="0"></Block>
-  <Block id="neoecoae:large_integrated_working_station_casing" p:formed="true" p:invisible="true" x="0" y="1" z="0"></Block>
-  <Block id="neoecoae:integrated_working_station" p:formed="true" x="1" y="1" z="0"></Block>
-  <Block id="neoecoae:large_integrated_working_station_casing" p:formed="true" p:invisible="true" x="2" y="1" z="0"></Block>
-  <Block id="neoecoae:large_integrated_working_station_output_hatch" p:formed="true" x="0" y="0" z="1"></Block>
-  <Block id="neoecoae:large_integrated_working_station_interface" p:formed="true" x="1" y="0" z="1"></Block>
-  <Block id="neoecoae:large_integrated_working_station_input_hatch" p:formed="true" x="2" y="0" z="1"></Block>
-  <Block id="neoecoae:large_integrated_working_station_casing" p:formed="true" p:invisible="true" x="0" y="1" z="1"></Block>
-  <Block id="neoecoae:large_integrated_working_station_casing" p:formed="true" p:invisible="true" x="1" y="1" z="1"></Block>
-  <Block id="neoecoae:large_integrated_working_station_casing" p:formed="true" p:invisible="true" x="2" y="1" z="1"></Block>
-</GameScene>
+# 什么是大型集成工作站
 
-大型集成工作站把一台[集成工作站](integrated_working_station.md)扩建成 3×2×2 的多方块机器。成型后它作为 ME 样板供应器接入网络，能一次并行加工数万份配方。本专版使用本工程与 GTO 制作路线，无需附属升级卡。
+- 一个多方块结构的加工机器
+- **效率极高**，能一次并行加工数万份配方
+- 支持 ECO 与 GTO 制作路线，无需安装附属升级卡。
 
-和单方块工作站相比，大型工作站：
+# 搭建结构
 
-- 从 ME 网络接单、取料和交付产物，不需要手动放料；
-- 常规单批并行 256 份，升温后最高 262,144 份；
-
-## 搭建结构
+结构必需的方块如下：
 
 <ItemGrid>
-  <ItemIcon id="neoecoae:integrated_working_station" />
-  <ItemIcon id="neoecoae:large_integrated_working_station_casing" />
-  <ItemIcon id="neoecoae:large_integrated_working_station_interface" />
-  <ItemIcon id="neoecoae:large_integrated_working_station_input_hatch" />
-  <ItemIcon id="neoecoae:large_integrated_working_station_output_hatch" />
+<ItemIcon id="neoecoae:integrated_working_station" />
+<ItemIcon id="neoecoae:large_integrated_working_station_casing" />
+<ItemIcon id="neoecoae:large_integrated_working_station_interface" />
+<ItemIcon id="neoecoae:large_integrated_working_station_input_hatch" />
+<ItemIcon id="neoecoae:large_integrated_working_station_output_hatch" />
 </ItemGrid>
 
-结构需要 1 台 <ItemLink id="neoecoae:integrated_working_station" />（作为主机）、8 个 <ItemLink id="neoecoae:large_integrated_working_station_casing" />、1 个 <ItemLink id="neoecoae:large_integrated_working_station_interface" />、1 个 <ItemLink id="neoecoae:large_integrated_working_station_input_hatch" /> 和 1 个 <ItemLink id="neoecoae:large_integrated_working_station_output_hatch" />。这些部件都在集成工作站中合成，配方见本节末尾。
+> 在 EMI 中查看结构预览和所需材料。
 
-结构分前后两排、上下两层。下面的场景可以拖动旋转，悬停带颜色的方块查看说明。
+将方块按下图搭建，即可建成大型集成工作站
 
-**第一步：下层。** 前排三个外壳；后排站在结构背后看，从左到右依次是**冷却液输出仓、通讯接口、冷却液输入仓**。
-
-<GameScene interactive={true} zoom="3">
-  <Block id="neoecoae:large_integrated_working_station_casing" x="0" y="0" z="0"></Block>
-  <Block id="neoecoae:large_integrated_working_station_casing" x="1" y="0" z="0"></Block>
-  <Block id="neoecoae:large_integrated_working_station_casing" x="2" y="0" z="0"></Block>
-  <Block id="neoecoae:large_integrated_working_station_output_hatch" x="0" y="0" z="1"></Block>
-  <Block id="neoecoae:large_integrated_working_station_interface" x="1" y="0" z="1"></Block>
-  <Block id="neoecoae:large_integrated_working_station_input_hatch" x="2" y="0" z="1"></Block>
-  <IsometricCamera yaw="45" pitch="30" />
-  <BlockAnnotation x="0" y="0" z="1" color="#ffa726">
-    **冷却液输出仓**：从背面看在左侧，接收冷却副产物。
-  </BlockAnnotation>
-  <BlockAnnotation x="1" y="0" z="1" color="#4fc3f7">
-    **通讯接口**：在后排中间，连接 ME 网络并存放样板。
-  </BlockAnnotation>
-  <BlockAnnotation x="2" y="0" z="1" color="#66bb6a">
-    **冷却液输入仓**：从背面看在右侧，安装智能冷却控制器后仍可保留原有管道。
-  </BlockAnnotation>
-</GameScene>
-
-**第二步：上层。** 集成工作站放在**上层前排中间**，正面朝外；它的左右各一个外壳，后排三个外壳；后排中间的外壳可换成智能冷却控制器，位置正好在主机背后。
-
+<Row>
 <GameScene interactive={true} zoom="3">
   <Block id="neoecoae:large_integrated_working_station_casing" x="0" y="0" z="0"></Block>
   <Block id="neoecoae:large_integrated_working_station_casing" x="1" y="0" z="0"></Block>
@@ -88,113 +51,79 @@ item_ids:
   <Block id="neoecoae:large_integrated_working_station_casing" x="0" y="1" z="1"></Block>
   <Block id="neoecoae:large_integrated_working_station_casing" x="1" y="1" z="1"></Block>
   <Block id="neoecoae:large_integrated_working_station_casing" x="2" y="1" z="1"></Block>
-  <BlockAnnotation x="1" y="1" z="0" color="#ffee58">
-    **主机**：集成工作站，必须在上层前排中间，正面朝外。
-  </BlockAnnotation>
+</GameScene>
+<GameScene interactive={true} zoom="3">
+  <ImportStructure src="../scenes/big_worker.nbt" />
+  <IsometricCamera yaw="135" pitch="30" />
+</GameScene>
+</Row>
+
+# 接入 ME 网络
+
+<GameScene interactive={true} zoom="3">
+  <ImportStructure src="../scenes/big_worker.nbt" />
+  <IsometricCamera yaw="135" pitch="30" />
+  <BoxAnnotation min="0 1 3" max="2 2 2" color="#FFA7FF" thickness="0.06" />
+  <BoxAnnotation min="0 1 1" max="2 2 0" color="#FFA7FF" thickness="0.06" />
+  <BoxAnnotation min="1 0 2" max="2 1 1" color="#FFA7FF" thickness="0.06" />
 </GameScene>
 
-结构正确后会自动成型，外壳隐藏，整体换成大型工作站外观。
+> 框线标注的位置均可连接 AE2 网络或输入 FE
 
-也可以只放下主机，打开它的界面，点击侧边的**自动搭建大型集成工作站**按钮。背包里有足够材料（创造模式不需要）且目标位置没有冲突方块时，会按主机朝向一次放好全部部件。
+# 存放处理样板
 
-### 部件配方
+<BlockImage id="neoecoae:large_integrated_working_station_interface" scale="2"></BlockImage>
 
-<Row>
-  <RecipeFor id="neoecoae:large_integrated_working_station_casing" />
-  <RecipeFor id="neoecoae:large_integrated_working_station_interface" />
-</Row>
-
-<Row>
-  <RecipeFor id="neoecoae:large_integrated_working_station_input_hatch" />
-  <RecipeFor id="neoecoae:large_integrated_working_station_output_hatch" />
-</Row>
-
-## 接入网络并放入样板
-
-用线缆连接**通讯接口**，大型工作站就会作为样板供应器出现在 ME 网络中。打开通讯接口，把加工样板放进样板槽：样板要写明配方的全部物品、流体输入与输出。之后像普通样板供应器一样下单即可，材料和产物都经由 ME 网络流转。
+<ItemLink id="neoecoae:large_integrated_working_station_interface" />内存放样板，装入<ItemLink id="ae2:capacity_card" />后可存放更多
 
 本工程与 GTO 工作站配方在 EMI 的“大型集成工作站”分类中查看。十二种物品输入的配方仅在多方块工作站中加工，单方块工作站保留九输入配方类型。
 
-通讯接口初始有 **4 行、36 个样板槽**。在右侧升级槽装入 AE2 的**容量卡**，每张多开 1 行，最多 4 张，即 **8 行、72 格**。取出容量卡前，要先清空将被关闭的最后一行。旧存档中超出当前容量的样板仍可取出，但要补装容量卡才能继续往那些行放样板。
+# 提升工作效率
 
-中间的样板区域最多同时显示 7 行，鼠标滚轮带平滑过渡，右侧滚动条可连续拖动；上下边缘会裁切正在滑入、滑出的槽位。取出容量卡前，需要先清空即将关闭的最后一行。旧存档中超出当前容量的样板会保留，仍可取出，但需要补装容量卡才能继续向这些行放入样板。
+机器默认单批并行 256 份，加速后最高可达 262,144 份，加速必须借助**温度机制**
 
-## 并行与温度
+## 温度机制
 
-大型工作站默认开启**温度机制**：开启超频并让机器升到对应温度，才能使用更高的并行。
+![温度](../screenshots/computation/temperature.png)
 
-| 档位 | 需要的温度 | 单批并行上限 |
-| --- | ---: | ---: |
-| 常规 | 无要求 | 256 |
-| 4 | ≥ 20% | 16,384 |
-| 6 | ≥ 50% | 65,536 |
-| 9 | ≥ 80% | 262,144 |
+开启**超频**并让机器持续运行，会升高机器的温度，进而提高挡位，加速运行，提高耗电
 
-能量按实际加工的配方份数支付：一批同时做 100 份，就付 100 份配方的能量。高并行只提高同时加工的份数，不减少总耗能。
+机器停止工作后，温度**自然冷却**
 
-档位只读，由当前温度自动决定。**左键**超频按钮开关超频；超频本身不会升温，要有配方实际在加工才会产热。
+| 档位   |   需要的温度 |  单批并行上限 |
+|------|--------:|--------:|
+| 常规   |     无要求 |     256 |
+| 4 温区 | ≥ 20 °C |  16,384 |
+| 6 温区 | ≥ 50 °C |  65,536 |
+| 9 温区 | ≥ 80 °C | 262,144 |
 
-主机界面右下三行依次显示：当前档位与温度、冷却液与实际降温速度、超频状态与并行上限。悬停可以看详细数值，包括最近一秒的加工产热、预热、冷却和净变化。
+## 预热系统
 
-**升档。** 新批次使用当前温度已经达标的最高档位。可用并行提高后，当前批次会从同一合成任务的就绪区段补入同配方且每份输入输出一致的材料，补到当前并行上限；可以跳过输入已齐备、尚未推进的不同配方任务，它们仍保留在原队列位置。跨配方补批前会模拟检查扩大后的下一加工步能否由当前供能与 FE 缓存 支付，无法支付时保留可运行的小批次。遇到其他合成任务、已推进、降档分段、等待输出或缺少额外输入的任务时停止跨任务扫描；跨任务补批不提前提取后续任务的额外输入。放不下的部分仍留在原任务中。温度模式和冷却液模式均支持补批，已付工作量、进度余数与剩余输入输出随存档保留，不重复扣费。
+![预热](../screenshots/computation/preheat.png)
 
-**降档。** 加工中温度跌破该批次的门槛时，剩余部分自动改为每段最多 256 份继续做完，不需要重新升温，也不会重复扣费。之后只要开启超频、温度回到原档位门槛，就会自动恢复原来的并行。
+不想靠加工慢慢升温，可以右键超频按钮开关**预热系统**，持续消耗电能，维持机器处于高温区
 
-## 升温与预热
+## 冷却系统
 
-温度范围为 **0%～100%**，用于约束持续超频。超频开启、能源支付成功且配方实际推进时，记为一个工作 tick；同一服务器 tick 内推进多个批次或多次推进只计一次产热。连续加工时每秒产热为 `0.65 + 3.35 × (1 − 温度百分比 / 100)²` 个百分点，按实际工作 tick 数折算，**与批量、倍率样板、配方时长及当前最大并行容量无关**。新任务仍按 1 tick 加工，小批次不会因高并行容量而几乎不升温；低于首档门槛的普通批次也可在超频开启时产热。**低温起步快，温度越高，产热越慢**；关闭超频、空闲、支付失败、缺料暂停或等待输出时不产加工热，旧存档已经付费的进度也不重复产热。
+默认 MEDIUM 难度下，温度达到 125 °C 时过热停机；EASY 的停机温度为 100 °C。长时间满负载运行时需要主动冷却。
 
-20 TPS、每 tick 持续超频加工且不开冷却时的大致时间：
+- 在主机界面打开**主动冷却**后，机器会持续消耗冷却液以降温，直至最低温度
+- 缺少冷却液或输出仓已满时，主动冷却不生效
+- 使用有副产物的冷却液时，需及时导出输出仓的废液
 
-| 区间 | 用时 |
-| --- | ---: |
-| 0% → 20% | 约 6 秒 |
-| 20% → 50% | 约 15 秒 |
-| 50% → 80% | 约 29 秒 |
-| 80% → 100% | 约 29 秒 |
+| 冷却液  |   每秒降温 | 副产物                   |
+|------|-------:|-----------------------|
+| 水 | 0.1 °C | 无 |
+| 自定义 6 档冷却液 | 0.3 °C | 按配方 |
+| 凛冰溶液 | 0.6 °C | 无                     |
 
-**电预热。** 不想靠加工慢慢升温，可以**右键**超频按钮启动预热（再次右键停止）。预热满功率耗电 1,000 AE/t，升温速度是满载加工的 2 倍；供电不足时按实际供电比例减速。预热到下一个档位门槛（20% / 50% / 80%）就会停下，需要再次右键才继续；开始加工后预热也会停止。从 0% 预热到 20% / 50% / 80% 累计约需 3 / 10 / 25 秒。
-
-**自然冷却。** 没有超频加工也没有预热时，温度每秒自然下降 0.1 个百分点，直到 0%。
-
-## 冷却
-
-温度达到 100% 会过热停机，所以长时间满负载时需要主动冷却。冷却液从**冷却液输入仓**送入，副产物进入**冷却液输出仓**，两个仓各能存 1,024,000 mB。
-
-在主机界面打开**主动冷却**后，每 tick 消耗 100 mB 冷却液（每秒 2 B）。主动冷却独立于超频：即使机器空闲，只要温度高于 0% 且液体充足，就会继续消耗并降温，到 0% 才停。
-
-| 冷却液 | 每秒降温 | 副产物 |
-| --- | ---: | --- |
-| 水 | 0.1 个百分点 | 无 |
-| 自定义等级 6 冷却液 | 0.3 个百分点 | 按冷却配方 |
-| 凛冰溶液 | 0.6 个百分点 | 无 |
-
-冷却液越强，降温越多，但也可能把温度压到档位门槛以下：
-
-高级冷却液不保证温度只升不降。80% 温度连续超频加工时产热为 **+0.784 个百分点/s**，通入凛冰溶液后净变化为 **+0.184 个百分点/s**；持续加工并通入凛冰时，80% → 100% 约需 **4 分 10 秒**。每秒只有一半 tick 实际加工时，加工产热约为 **+0.392 个百分点/s**，空档还会自然降温，同样的凛冰散热可能使温度下降。批次数量较少但每 tick 都持续加工时，仍使用连续加工的产热速率。跌破最高档门槛后，旧任务改为 256 分段继续，新任务按当前温区接单。
-
-手动控温时的目标是让温度停留在需要的档位区间、不冲到 100%。想自动恒温可以使用下文的智能冷却控制器。
-
-缺少冷却液或输出仓已满时，主动冷却不生效，也不会扣除这部分液体。使用有副产物的冷却液时，记得把输出仓的流体导走。
-
-## 过热与恢复
-
-温度到达 **100%** 时，机器锁定：停止加工、不接新单、关闭预热。已经接收的材料与进度保留。
-
-解锁的唯一方法是用**凛冰溶液**强制冷却：
-
-1. 保持主动冷却开启；
-2. 输入仓持续提供凛冰溶液，输出仓保持畅通；
-3. 连续冷却 **15 秒**，共消耗 30,000 mB。
-
-完成后温度降到 0% 并解锁；悬停主机界面右侧的信息按钮可以查看恢复进度。之前的高并行任务先按每段 256 份继续，温度回到原档位后自动恢复并行。
-
-恢复必须**连续**完成。中途关闭冷却、断液、输出堵塞、结构被拆或重新加载，都会让计时归零、温度回到 100%。水、钠、其他冷却液、开关超频或单纯等待都无法解锁。
+冷却液越强，降温越快，但也可能把温度压制过低，降低运行速度
 
 ## 智能冷却控制器
 
-<ItemLink id="neoecoae:large_integrated_working_station_smart_cooling_module" /> 放在主机正后方、上层后排中央，替换该处的外壳。下层冷却液输入仓保留，安装后工作站换成带智能冷却控制器的外观：
+<ItemLink id="neoecoae:large_integrated_working_station_smart_cooling_module" />可以自动调整机器的温度，使机器恒定工作在某一温区
 
+<Row>
 <GameScene interactive={true} zoom="3">
   <Block id="neoecoae:large_integrated_working_station_casing" p:formed="true" p:invisible="true" x="0" y="0" z="0"></Block>
   <Block id="neoecoae:large_integrated_working_station_casing" p:formed="true" p:invisible="true" x="1" y="0" z="0"></Block>
@@ -209,39 +138,67 @@ item_ids:
   <Block id="neoecoae:large_integrated_working_station_smart_cooling_module" p:formed="true" p:facing="south" x="1" y="1" z="1"></Block>
   <Block id="neoecoae:large_integrated_working_station_casing" p:formed="true" p:invisible="true" x="2" y="1" z="1"></Block>
   <IsometricCamera yaw="45" pitch="30" />
-  <BlockAnnotation x="1" y="1" z="1" color="#66bb6a">
-    **智能冷却控制器**：位于主机正后方，右键设置目标温度；下方原输入仓继续接管道。
-  </BlockAnnotation>
+  <BlockAnnotation x="1" y="1" z="1" color="#66bb6a" />
 </GameScene>
+![冷却控制器](../screenshots/computation/cool_control.png)
+</Row>
 
-将主机正后方的上层外壳换成**大型集成工作站智能冷却控制器**，原冷却液输入仓无需替换。右键控制器设置目标温度（0–99%，默认 75%），并在冷却液缓存卡片右上角的标记槽指定冷却液：手持流体容器右键标记，或从 EMI 拖入；空手左键清除。标记不消耗流体，目标温度与标记均随存档保存。控制器只从同一 ME 网络提取标记的种类，不自动选择或切换等级；每 **200 tick（10 秒）**补货一次，按缺口补足 **16,384,000 mB** 的内部容量，避免遍历网络库存。冷却副产物仍进入原输出仓。原输入仓接入的冷却液会补入控制器缓存；设置标记后只接纳与标记相同的种类，未设置标记时可直接使用管道供液。
+- **恒温控制**：温度过低时，开始消耗**电量**自动加热；温度过高时，消耗**冷却液**自动冷却
+- **自动调用 ME 网络中的冷却液**：从 EMI 拖入流体，在**冷却液缓存**区的标记槽指定冷却液
 
-面板不带玩家背包；可先在主手持有流体容器，再打开模块并右键标记槽，容器不会被消耗。如果光标上已有容器，则优先读取光标上的容器。
+> 面板不带玩家背包；可先在主手持有流体容器，再打开模块并右键标记槽
 
-切换或清除标记后，下次补货会先将旧液退回 ME；网络拒收或只能接收一部分时，剩余旧液继续保留，退完后才能拉取新液。未标记时不拉取。旧存档保留真实缓存，但不会把缓存种类自动变成标记，需要玩家重新指定。
+---
 
-模块根据目标温度自动升温、降温与恒温，**待机、暂停加工或等待产物输出时也持续调温**。例如设置为 80% 后，低于目标时自动加热，高于目标时自动冷却；以有限速率逐步达到 80% 后，持续补偿加工发热与自然散热，维持在 80%。目标可随时调整，模块安装后由目标值接管手动预热与冷却开关。过热保护仍需连续通入凛冰溶液恢复：必须手动将标记改为凛冰溶液，模块不会覆盖玩家的选择，恢复后再回到设定温度。
+# 常见问题
 
-每个成功调温 tick 固定消耗 **100000 AE**，包括恒温与待机，模块加热已包含在此费用内，配方加工能耗另计；同一 tick 不重复收取运行电费。冷却液循环用量至少 **300 mB/t**，即普通仓的 **3 倍**，需要抵消更多加工热量时自动增加耗液，副产物按实际消耗量同比结算。供能、冷却液不足或副产物输出堵塞时暂停主动调温，保留真实温度变化，资源恢复后自动继续。ME 离线时保留现有缓存，恢复连接后按补货间隔重试。关闭温度机制时不执行恒温，保持每个实际推进的超频 tick 消耗 300 mB 的冷却液模式。
+| 现象             | 原因与处理                                                      |
+|----------------|------------------------------------------------------------|
+| 放好方块但没有成型      | 检查结构是否正确，或改用自动搭建                                           |
+| 开了超频仍只有 256 并行 | 温度还没到 20 °C；让机器持续运行，或右键超频按钮预热                              |
+| 降温后任务只用 256 并行 | 开启超频使温度升回原档位门槛后自动恢复                                        |
+| 开着冷却温度仍在上升     | 产热大于冷却；换更强的冷却液，或检查液量与输出仓                                   |
+| 换了凛冰后温度一直降、掉档  | 冷却超过产热；改用较弱的冷却液，或使用智能冷却控制器                                 |
+| 过热恢复进度不增长或归零   | 确认输入的是凛冰溶液，主动冷却开启，输出仓畅通，期间不要中断或重载                          |
 
-智能冷却控制器可在大型集成工作站中制作，需要 12 种材料和 512 桶凛冰溶液，具体材料可在 EMI 中查看。
+> 一切温度问题都可以通过安装<ItemLink id="neoecoae:large_integrated_working_station_smart_cooling_module" />解决
 
+---
 
+## 温度难度：MEDIUM、EASY 与 NONE
 
-服务器配置 `smartCoolingRefillThresholdPercent` 默认为 `100`，表示每次检查都补满。调低后，只在库存低于该百分比时补满；补货检查间隔仍为 200 tick。
+> 这些东西比较深邃
 
-<RecipeFor id="neoecoae:large_integrated_working_station_smart_cooling_module" />
+服务器配置 `largeWorkstationThermalDifficulty` 决定温度机制的难度，可选 `NONE` / `EASY` / `MEDIUM`，默认 **MEDIUM**，修改后重新进入世界或重启服务器。`NONE` 关闭整个温度机制，见下一节。上文和下文的升温、冷却、过热与智能冷却数值均为 **EASY** 规则；MEDIUM 在此基础上有以下差别：
+
+|      | EASY                                | MEDIUM（默认）                                                                      |
+|------|-------------------------------------|---------------------------------------------------------------------------------|
+| 过热停机 | 373.15 K（100 °C）                    | **398.15 K（125 °C）**                                                            |
+| 主动冷却 | 固定速率：水 / 自定义 6 档冷却液 / 凛冰每秒 0.1 / 0.3 / 0.6 K | 随温度变化：每秒降温 = 固定速率 × (温度 − 273.15) / 85，在 358.15 K 时与 EASY 相同，越热降得越快             |
+| 过热惩罚 | 无                                   | 超过 **358.15 K（85 °C）** 进入过热区                                                    |
+| 智能冷却 | 固定 100000 AE/t，至少 300 mB/t          | 按实际带走的热量计费，见下文                                                                  |
+| 加工产热 | 有加工就按满负载产热，与份数无关                    | **按份数线性计算**：负载 = 本 tick 加工份数 ÷ 291,271，最多 100%；9 档塞满 262,144 份时为 90%，256 份几乎不发热 |
+
+**过热区。** 温度从 358.15 K 升向 398.15 K 时，三项惩罚逐步加重：
+
+- **耗电**：配方的 AE 与 FE 消耗乘以 `e^(7413 × (1/358.15 − 1/温度))`。100 °C 时约 ×2.3，109 °C 时约 ×3.7，125 °C 时为 ×8。FE 部分按原账本算出后乘以倍率并向上取整。
+- **速度**：线性降低，到停机线时只剩 40%；被跳过的 tick 既不推进也不产生加工热。
+- **并行上限**：按耗电倍率的 −2/3 次方降低（`并行 = 耗电倍率^(−2/3)`），每 5% 一档；刚过 85 °C 时掉得最快，越往后越平，停机线时为 25%，即 9 档 262,144 降到 65,536，运行中实际最低 30%。只影响新接的单和补批，正在加工的批次不会缩小。
+
+过热区内的加工产热还带有随温度起伏的波动，它只影响温度变化，不影响耗电。配合越热降得越快的冷却，手动控温时温度会停在不同的平衡点上，同样的负载与冷却液，从不同温度出发可能稳定在完全不同的位置，偶尔越过某个温度后会被推向更高的平衡点甚至停机。主机温度卡片会显示当前的耗电倍率、速度与并行比例。
+
+**MEDIUM 的智能冷却。** 恒温或加热时不消耗冷却液；需要降温时，冷却液用量为 `300 × 需要带走的热量 ÷ 当前温度下每 100 mB 的冷却量`，目标越接近 273.15 K、负载越高，用量越大；运行电费为 `100000 AE × (冷却液用量 ÷ 300)²`。模块加热按手动预热的价格计费。目标设在过热区内时，配方照样按过热区规则受罚。
 
 ## 关闭温度机制：冷却液模式
 
-服务器配置 `largeWorkstationTemperatureEnabled` 默认 `true`。设为 `false` 并重新进入世界或重启服务器后，工作站改用**冷却液模式**：不需要升温，也不会过热，并行上限直接由冷却液等级决定。
+将 `largeWorkstationThermalDifficulty` 设为 `NONE` 并重新进入世界或重启服务器后，工作站改用**冷却液模式**：不需要升温，也不会过热，并行上限直接由冷却液等级决定。
 
-| 冷却液 | 单批并行上限 |
-| --- | ---: |
-| 无冷却液，或未同时开启超频与主动冷却 | 256 |
-| 水 | 16,384 |
-| 自定义等级 6 冷却液 | 65,536 |
-| 凛冰溶液 | 262,144 |
+| 冷却液                |  单批并行上限 |
+|--------------------|--------:|
+| 无冷却液，或未同时开启超频与主动冷却 |     256 |
+| 水                  |  16,384 |
+| 自定义 6 档冷却液                  |  65,536 |
+| 凛冰溶液               | 262,144 |
 
 需要**超频**与**主动冷却**同时开启。超频批次每实际推进一个加工 tick 消耗 100 mB 冷却液（智能冷却控制器为 300 mB），空闲、缺电和暂停时不消耗。冷却液不足、等级低于批次要求或副产物堵塞时暂停，材料和进度保留。高等级冷却液可以维持低档位的批次。
 
@@ -257,21 +214,8 @@ item_ids:
 
 主动冷却提示同时显示“配方最高超频”和“工作站有效冷却档位”。副产物按自定义配方的输入输出比例结算，输出空间不足时停止消耗冷却液；冷却液模式下保留批次输入和进度等待输出恢复。自定义等级不会增加现有档位的散热速度，也不会改变过热恢复需要凛冰连续冷却 15 秒的规则。
 
-
 ## GTO 配方与能源
 
 本专版使用本工程与 GTO 制作路线。大型工作站无需安装附属升级卡，最多支持 12 种物品输入。加工能耗按 GTO 配方时长与 1 EU = 8 AE 换算，已有任务保留材料、进度和支付记录。
 
-
 智能冷却控制器的网络拉取部件使用 AE2 输入总线，其余材料与冷却液需求与工作站配方一致。
-
-## 常见问题
-
-| 现象 | 原因与处理 |
-| --- | --- |
-| 放好方块但没有成型 | 检查主机是否在上层前排中间，下层后排从背面看是否为“输出仓、通讯接口、输入仓”；或改用自动搭建 |
-| 开了超频仍只有 256 并行 | 温度还没到 20%；让配方实际加工，或右键超频按钮预热 |
-| 降温后任务只用 256 并行 | 临时分段模式；开启超频并升回原档位门槛后自动恢复 |
-| 开着冷却温度仍在上升 | 产热大于冷却；换更强的冷却液，或检查液量与输出仓 |
-| 换了凛冰后温度一直降、掉档 | 冷却超过产热；改用较弱的冷却液，或使用智能冷却控制器 |
-| 过热恢复进度不增长或归零 | 确认输入的是凛冰溶液，主动冷却开启，输出仓畅通，期间不要中断或重载 |

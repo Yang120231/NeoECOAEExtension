@@ -2,79 +2,42 @@
 navigation:
   title: Large Integrated Working Station
   icon: neoecoae:integrated_working_station
-  position: 21
+  position: 24
   parent: neoecoae_intro/index.md
 item_ids:
-  - neoecoae:cryogenic_aluminum_alloy_casing
-  - neoecoae:phase_change_air_cooler
   - neoecoae:large_integrated_working_station_casing
   - neoecoae:large_integrated_working_station_input_hatch
   - neoecoae:large_integrated_working_station_smart_cooling_module
   - neoecoae:large_integrated_working_station_output_hatch
   - neoecoae:large_integrated_working_station_interface
+  - neoecoae:integrated_working_station_module_empty
 ---
 
 # Large Integrated Working Station
 
-<GameScene interactive={true} fullWidth={true} zoom="3">
-  <Block id="neoecoae:large_integrated_working_station_casing" p:formed="true" p:invisible="true" x="0" y="0" z="0"></Block>
-  <Block id="neoecoae:large_integrated_working_station_casing" p:formed="true" p:invisible="true" x="1" y="0" z="0"></Block>
-  <Block id="neoecoae:large_integrated_working_station_casing" p:formed="true" p:invisible="true" x="2" y="0" z="0"></Block>
-  <Block id="neoecoae:large_integrated_working_station_casing" p:formed="true" p:invisible="true" x="0" y="1" z="0"></Block>
-  <Block id="neoecoae:integrated_working_station" p:formed="true" x="1" y="1" z="0"></Block>
-  <Block id="neoecoae:large_integrated_working_station_casing" p:formed="true" p:invisible="true" x="2" y="1" z="0"></Block>
-  <Block id="neoecoae:large_integrated_working_station_output_hatch" p:formed="true" x="0" y="0" z="1"></Block>
-  <Block id="neoecoae:large_integrated_working_station_interface" p:formed="true" x="1" y="0" z="1"></Block>
-  <Block id="neoecoae:large_integrated_working_station_input_hatch" p:formed="true" x="2" y="0" z="1"></Block>
-  <Block id="neoecoae:large_integrated_working_station_casing" p:formed="true" p:invisible="true" x="0" y="1" z="1"></Block>
-  <Block id="neoecoae:large_integrated_working_station_casing" p:formed="true" p:invisible="true" x="1" y="1" z="1"></Block>
-  <Block id="neoecoae:large_integrated_working_station_casing" p:formed="true" p:invisible="true" x="2" y="1" z="1"></Block>
-</GameScene>
+# What Is the Large Integrated Working Station
 
-The Large Integrated Working Station expands an [Integrated Working Station](integrated_working_station.md) into a 3×2×2 multiblock. Once formed, it joins ME as a pattern provider and processes tens of thousands of recipe operations in parallel. This edition uses native ECO and GTO progression without addon upgrade cards.
+- A multiblock processing machine
+- **Extremely efficient**, processing tens of thousands of recipe operations in parallel at once
+- Supports ECO and GTO recipes without addon upgrade cards.
 
-Compared with the single-block station, the large workstation:
+# Building the Structure
 
-- accepts jobs, pulls materials and delivers products through the ME network, with no manual loading;
-- runs 256 parallel operations per batch normally, and up to 262,144 once heated;
-
-## Building the structure
+The structure requires the following blocks:
 
 <ItemGrid>
-  <ItemIcon id="neoecoae:integrated_working_station" />
-  <ItemIcon id="neoecoae:large_integrated_working_station_casing" />
-  <ItemIcon id="neoecoae:large_integrated_working_station_interface" />
-  <ItemIcon id="neoecoae:large_integrated_working_station_input_hatch" />
-  <ItemIcon id="neoecoae:large_integrated_working_station_output_hatch" />
+<ItemIcon id="neoecoae:integrated_working_station" />
+<ItemIcon id="neoecoae:large_integrated_working_station_casing" />
+<ItemIcon id="neoecoae:large_integrated_working_station_interface" />
+<ItemIcon id="neoecoae:large_integrated_working_station_input_hatch" />
+<ItemIcon id="neoecoae:large_integrated_working_station_output_hatch" />
 </ItemGrid>
 
-You need 1 <ItemLink id="neoecoae:integrated_working_station" /> as the controller, 8 <ItemLink id="neoecoae:large_integrated_working_station_casing" />, 1 <ItemLink id="neoecoae:large_integrated_working_station_interface" />, 1 <ItemLink id="neoecoae:large_integrated_working_station_input_hatch" /> and 1 <ItemLink id="neoecoae:large_integrated_working_station_output_hatch" />. All parts are crafted in the Integrated Working Station; their recipes are listed at the end of this section.
+> Check the structure preview and required materials in EMI.
 
-The structure has a front and back row on two layers. Drag the scenes below to rotate them, and hover the colored blocks for details.
+Build the blocks as shown below to complete the Large Integrated Working Station.
 
-**Step 1: lower layer.** Three casings in front. In the back row, viewed from behind the structure, left to right: the **coolant output hatch, communication interface and coolant input hatch**.
-
-<GameScene interactive={true} zoom="3">
-  <Block id="neoecoae:large_integrated_working_station_casing" x="0" y="0" z="0"></Block>
-  <Block id="neoecoae:large_integrated_working_station_casing" x="1" y="0" z="0"></Block>
-  <Block id="neoecoae:large_integrated_working_station_casing" x="2" y="0" z="0"></Block>
-  <Block id="neoecoae:large_integrated_working_station_output_hatch" x="0" y="0" z="1"></Block>
-  <Block id="neoecoae:large_integrated_working_station_interface" x="1" y="0" z="1"></Block>
-  <Block id="neoecoae:large_integrated_working_station_input_hatch" x="2" y="0" z="1"></Block>
-  <IsometricCamera yaw="45" pitch="30" />
-  <BlockAnnotation x="0" y="0" z="1" color="#ffa726">
-    **Coolant output hatch**: on the left when viewed from behind; receives coolant byproducts.
-  </BlockAnnotation>
-  <BlockAnnotation x="1" y="0" z="1" color="#4fc3f7">
-    **Communication interface**: in the middle of the back row; connects to the ME network and holds patterns.
-  </BlockAnnotation>
-  <BlockAnnotation x="2" y="0" z="1" color="#66bb6a">
-    **Coolant input hatch**: on the right when viewed from behind; keep its pipes connected after installing smart cooling.
-  </BlockAnnotation>
-</GameScene>
-
-**Step 2: upper layer.** Place the Integrated Working Station **in the middle of the upper front row**, facing outward, with one casing on each side and three casings behind it. The middle rear casing, directly behind the controller, can be replaced with a smart cooling controller.
-
+<Row>
 <GameScene interactive={true} zoom="3">
   <Block id="neoecoae:large_integrated_working_station_casing" x="0" y="0" z="0"></Block>
   <Block id="neoecoae:large_integrated_working_station_casing" x="1" y="0" z="0"></Block>
@@ -88,113 +51,79 @@ The structure has a front and back row on two layers. Drag the scenes below to r
   <Block id="neoecoae:large_integrated_working_station_casing" x="0" y="1" z="1"></Block>
   <Block id="neoecoae:large_integrated_working_station_casing" x="1" y="1" z="1"></Block>
   <Block id="neoecoae:large_integrated_working_station_casing" x="2" y="1" z="1"></Block>
-  <BlockAnnotation x="1" y="1" z="0" color="#ffee58">
-    **Controller**: the Integrated Working Station, in the middle of the upper front row, facing outward.
-  </BlockAnnotation>
+</GameScene>
+<GameScene interactive={true} zoom="3">
+  <ImportStructure src="../scenes/big_worker.nbt" />
+  <IsometricCamera yaw="135" pitch="30" />
+</GameScene>
+</Row>
+
+# Connecting to the ME Network
+
+<GameScene interactive={true} zoom="3">
+  <ImportStructure src="../scenes/big_worker.nbt" />
+  <IsometricCamera yaw="135" pitch="30" />
+  <BoxAnnotation min="0 1 3" max="2 2 2" color="#FFA7FF" thickness="0.06" />
+  <BoxAnnotation min="0 1 1" max="2 2 0" color="#FFA7FF" thickness="0.06" />
+  <BoxAnnotation min="1 0 2" max="2 1 1" color="#FFA7FF" thickness="0.06" />
 </GameScene>
 
-A correct structure forms automatically; the casings hide and the whole machine switches to the large workstation model.
+> Every outlined position can connect to the AE2 network or accept FE input.
 
-Alternatively, place only the controller, open its screen and click **Auto-build Large Integrated Working Station** on the side. If your inventory holds the materials (not needed in Creative) and nothing is in the way, every part is placed at once according to the controller's facing.
+# Storing Processing Patterns
 
-### Part recipes
+<BlockImage id="neoecoae:large_integrated_working_station_interface" scale="2"></BlockImage>
+
+The <ItemLink id="neoecoae:large_integrated_working_station_interface" /> holds patterns; installing <ItemLink id="ae2:capacity_card" /> increases the number it can store.
+
+Native ECO and GTO workstation recipes appear in EMI under **Large Integrated Working Station**. The multiblock accepts up to twelve item inputs, while the single-block station accepts up to nine.
+
+# Improving Efficiency
+
+The machine runs 256 parallel operations per batch by default, reaching up to 262,144 once accelerated, and acceleration requires the **temperature mechanic**.
+
+## Temperature Mechanic
+
+![Temperature](../screenshots/computation/temperature.png)
+
+Enabling **overclocking** and running the machine continuously raises its temperature, which in turn raises its tier, accelerating operation and increasing power use.
+
+Once the machine stops working, its temperature **cools down naturally**.
+
+| Tier   |   Required temperature |  Parallel limit per batch |
+|------|--------:|--------:|
+| Regular   |     None |     256 |
+| 4 zones | ≥ 20 °C |  16,384 |
+| 6 zones | ≥ 50 °C |  65,536 |
+| 9 zones | ≥ 80 °C | 262,144 |
+
+## Preheat System
+
+![Preheat](../screenshots/computation/preheat.png)
+
+Instead of waiting for processing to heat the machine up, right-click the overclock button to toggle the **preheat system**, which keeps the machine in a high temperature zone at a continuous power cost.
+
+## Cooling System
+
+Overheating stops the machine at 125 °C on MEDIUM (default) or 100 °C on EASY. Use active cooling for sustained full loads.
+
+- With **active cooling** enabled on the controller screen, the machine continuously consumes coolant to cool down, all the way to the minimum temperature
+- Active cooling does nothing when coolant is missing or the output hatch is full
+- With coolants that produce byproducts, drain the waste fluid from the output hatch promptly
+
+| Coolant  |   Cooling per second | Byproduct                   |
+|------|-------:|-----------------------|
+| Water | 0.1 °C | None |
+| Custom tier 6 coolant | 0.3 °C | Recipe-dependent |
+| Cryotheum Solution | 0.6 °C | None                     |
+
+Stronger coolants cool faster, but can also push the temperature too low and slow the machine down.
+
+## Smart Cooling Controller
+
+The <ItemLink id="neoecoae:large_integrated_working_station_smart_cooling_module" /> can adjust the machine's temperature automatically, holding it steady in a chosen temperature zone.
 
 <Row>
-  <RecipeFor id="neoecoae:large_integrated_working_station_casing" />
-  <RecipeFor id="neoecoae:large_integrated_working_station_interface" />
-</Row>
-
-<Row>
-  <RecipeFor id="neoecoae:large_integrated_working_station_input_hatch" />
-  <RecipeFor id="neoecoae:large_integrated_working_station_output_hatch" />
-</Row>
-
-## Connecting to the network and adding patterns
-
-Connect a cable to the **communication interface** and the workstation appears on the ME network as a pattern provider. Open the interface and insert processing patterns that list every item and fluid input and output of the recipe. Then request crafts as with any pattern provider; materials and products move through the ME network.
-
-Native ECO and GTO workstation recipes appear in EMI under **Large Integrated Working Station**. Recipes with up to twelve item inputs are reserved for the multiblock; the single-block workstation keeps its nine-input recipe type.
-
-The communication interface starts with **4 rows / 36 pattern slots**. Each AE2 **Capacity Card** in the right-hand upgrade slots unlocks one more row, up to 4 cards for **8 rows / 72 slots**. Empty the last row before removing a capacity card. Patterns outside the unlocked capacity in older saves can still be retrieved, but reinstall cards to insert patterns into those rows again.
-
-The viewport shows up to 7 rows and scrolls smoothly with the mouse wheel and draggable scrollbar, clipping partial rows at both edges. Empty the last row before removing a capacity card. Existing patterns outside the currently unlocked capacity remain retrievable when loading older saves; reinstall capacity cards to insert patterns into those rows again.
-
-## Parallelism and temperature
-
-Temperature mode is enabled by default: turn on overclocking and heat the machine to unlock more parallelism.
-
-| Tier | Required temperature | Batch limit |
-| --- | ---: | ---: |
-| Normal | None | 256 |
-| 4 | ≥ 20% | 16,384 |
-| 6 | ≥ 50% | 65,536 |
-| 9 | ≥ 80% | 262,144 |
-
-Energy is paid per recipe operation actually processed: a batch of 100 operations pays for 100 recipes. Higher tiers process more at once but never reduce total energy.
-
-The tier is read-only and follows the current temperature. **Left-click** the Overclock button to toggle overclocking. Overclocking alone generates no heat; recipes must actually be processing.
-
-The three lower rows of the controller screen show tier and temperature, coolant and actual cooling rate, then overclock status and parallel capacity. Hover for details, including last-second processing heat, preheating, cooling and net change.
-
-**Tier up.** New batches use the highest temperature-ready tier. Available parallelism is filled from ready tasks in the same crafting job with the same recipe and identical per-craft inputs and outputs. Fully owned, unstarted tasks for other recipes may be skipped and retain their positions in the queue. Before crossing another recipe, a simulation checks whether current power and buffered FE can pay the enlarged next processing step; otherwise the runnable smaller batch is retained. Scanning stops at another crafting job, progressed or downgraded work, blocked output or missing compatibility inputs; later compatibility inputs are never acquired ahead of another recipe. Any portion that does not fit stays on its original task. Refilling works in temperature and coolant modes, preserving paid work, fractional progress and remaining input/output ledgers across save/reload without charging twice.
-
-**Tier down.** If temperature falls below a batch's threshold, its remaining work continues in portions of at most 256 operations, with no reheating and no double charge. Once overclocking is on and temperature returns to the original threshold, the original parallelism is restored automatically.
-
-## Heating and preheating
-
-Temperature ranges from **0% to 100%** and limits sustained overclocking. Successfully paid recipe progress with overclocking enabled counts as one working tick; multiple batches or processing calls within the same server tick generate heat only once. Continuous processing generates `0.65 + 3.35 × (1 − temperature / 100)²` percentage points/s, scaled by actual working ticks, **independently of batch size, multiplied patterns, recipe duration or maximum parallel capacity**. New batches still process in one tick, and small batches no longer generate negligible heat at high capacities. Normal batches below the first threshold can also warm up an overclocked machine. **Heating starts quickly and slows as temperature rises.** Disabled overclocking, idle, failed payment, missing inputs and blocked output generate no processing heat; progress already paid before saving never generates heat again.
-
-Approximate times at 20 TPS with overclocked processing every tick and no cooling:
-
-| Range | Time |
-| --- | ---: |
-| 0% → 20% | ~6 s |
-| 20% → 50% | ~15 s |
-| 50% → 80% | ~29 s |
-| 80% → 100% | ~29 s |
-
-**Electric preheating.** **Right-click** the Overclock button to start or stop preheating. At full power it costs 1,000 AE/t and heats twice as fast as full-load processing; a weaker supply slows it proportionally. Preheating stops at the next threshold (20% / 50% / 80%) until you right-click again, and also stops once processing advances. Reaching 20% / 50% / 80% from 0% takes about 3 / 10 / 25 seconds of preheating in total.
-
-**Natural cooling.** Without overclocked processing or preheating, temperature falls by 0.1 percentage points per second down to 0%.
-
-## Cooling
-
-Reaching 100% overheats the machine, so sustained full load needs active cooling. Coolant enters through the **coolant input hatch** and byproducts go to the **coolant output hatch**; each holds 1,024,000 mB.
-
-With **Active Cooling** enabled on the controller screen, the machine consumes 100 mB of coolant per tick (2 B per second). Active cooling is independent of overclocking: even while idle it keeps consuming and cooling while temperature is above 0% and coolant is available.
-
-| Coolant | Cooling per second | Byproduct |
-| --- | ---: | --- |
-| Water | 0.1 points | None |
-| Custom tier-6 coolant | 0.3 points | As specified by the cooling recipe |
-| Cryotheum Solution | 0.6 points | None |
-
-Stronger coolant removes more heat, which can also push temperature below a tier threshold:
-
-Stronger coolant can lower temperature. At 80%, continuous overclocked processing adds **0.784 percentage points/s**; Cryotheum Solution removes 0.6, leaving a net gain of **0.184 percentage points/s**. Continuous processing with Cryotheum takes about **4 minutes 10 seconds** to go from 80% to 100%. Working for only half the ticks generates about **0.392 percentage points/s** of processing heat, with additional natural cooling during idle ticks, so the same coolant can lower temperature. Small batches processed every tick still use the continuous processing heat rate. Falling below the highest-tier requirement switches the existing task to 256-craft portions, while new batches follow the current temperature band.
-
-With manual control, aim to keep temperature within the tier you need and below 100%. For automatic regulation, use the smart cooling controller below.
-
-Cooling does nothing, and consumes nothing, while coolant is missing or the output hatch is full. Keep the output hatch drained when using a coolant with byproducts.
-
-## Overheating and recovery
-
-At **100%**, the machine locks: processing stops, no new jobs are accepted and preheating turns off. Accepted materials and progress are kept.
-
-The only way out is forced cooling with **Cryotheum Solution**:
-
-1. Keep Active Cooling enabled.
-2. Supply Cryotheum Solution continuously and keep the output hatch clear.
-3. Cool without interruption for **15 seconds**, using 30,000 mB.
-
-Temperature then drops to 0% and the lock clears; hover the information button on the right of the controller screen to watch progress. Existing high-tier tasks resume in 256-operation portions and regain their parallelism once reheated to their original tier.
-
-Recovery must be **uninterrupted**. Disabling cooling, running out of coolant, a blocked output, breaking the structure or reloading resets the timer to 100%. Water, sodium, other coolants, toggling overclocking or simply waiting cannot clear the lock.
-
-## Smart cooling controller
-
-The <ItemLink id="neoecoae:large_integrated_working_station_smart_cooling_module" /> replaces the upper casing directly behind the workstation controller. The lower coolant input hatch stays in place, and the formed model shows the cooling controller at the rear:
-
 <GameScene interactive={true} zoom="3">
   <Block id="neoecoae:large_integrated_working_station_casing" p:formed="true" p:invisible="true" x="0" y="0" z="0"></Block>
   <Block id="neoecoae:large_integrated_working_station_casing" p:formed="true" p:invisible="true" x="1" y="0" z="0"></Block>
@@ -209,47 +138,75 @@ The <ItemLink id="neoecoae:large_integrated_working_station_smart_cooling_module
   <Block id="neoecoae:large_integrated_working_station_smart_cooling_module" p:formed="true" p:facing="south" x="1" y="1" z="1"></Block>
   <Block id="neoecoae:large_integrated_working_station_casing" p:formed="true" p:invisible="true" x="2" y="1" z="1"></Block>
   <IsometricCamera yaw="45" pitch="30" />
-  <BlockAnnotation x="1" y="1" z="1" color="#66bb6a">
-    **Smart cooling controller**: directly behind the workstation controller; right-click to set the target temperature. The lower input hatch keeps its pipe connection.
-  </BlockAnnotation>
+  <BlockAnnotation x="1" y="1" z="1" color="#66bb6a" />
 </GameScene>
+![Cooling controller](../screenshots/computation/cool_control.png)
+</Row>
 
-Replace the upper rear middle casing with a **Large Integrated Working Station Smart Cooling Controller**, directly behind the workstation controller. Keep the coolant input hatch in its original position. Right-click to set a target temperature from 0 to 99% (default 75%) and mark coolant in the slot at the top right of the buffer card. Right-click with a fluid container or drag from EMI; left-click with an empty cursor to clear. Marking consumes no fluid. Both settings are saved. The module only extracts the marked fluid from the same ME network, without choosing or switching tiers automatically. Every **200 ticks (10 seconds)**, it replenishes the deficit up to its **16,384,000 mB** capacity without scanning network stock. Byproducts still go to the output hatch. The ordinary inlet feeds the controller buffer: while a coolant is marked it accepts that type, and with no mark it can run on coolant supplied directly by pipes.
+- **Thermostatic control**: when the temperature is too low it spends **power** to heat automatically; when too high it spends **coolant** to cool automatically
+- **Automatic coolant from the ME network**: drag a fluid in from EMI to specify the coolant in the marking slot of the **coolant buffer** area
 
-The panel has no player inventory. Hold a fluid container in your main hand before opening the module, then right-click the marker slot; the container is not consumed. A container already on the cursor takes precedence.
+> The panel does not show the player inventory; hold a fluid container in your main hand, then open the module and right-click the marking slot.
 
-Changing or clearing the mark returns the old fluid to ME on the next refill attempt. Rejected or partially accepted returns stay in the buffer; the new type is only extracted after all old fluid has been returned. An empty mark never extracts fluid. Older saves retain real stock but require the player to set a mark explicitly.
+---
 
-The module automatically heats, cools and holds its target, **including while idle, paused or waiting for processed outputs**. At a target of 80%, it gradually heats below the target and cools above it, then compensates for processing heat and natural cooling to remain at 80%. Change the target at any time; it replaces the manual preheat and cooling switches while installed. Overheating still requires uninterrupted cryotheum recovery before returning to the target. Manually mark cryotheum for recovery; the module never overrides your selection.
+# Troubleshooting
 
-Each successfully regulated tick costs a fixed **100,000 AE**, including holding and idle operation. Module heating is included; recipe energy is separate, and the operating cost is charged at most once per tick. Coolant circulation consumes at least **300 mB/t**, three times an ordinary hatch, and increases as needed to remove processing heat. Byproducts scale with the actual fluid consumed. Missing power or coolant, or blocked coolant outputs, pauses active regulation without freezing natural temperature changes; regulation resumes when resources return. Existing stock is retained while ME is offline; refills resume on the normal interval after reconnection. Disabling temperature mechanics disables target regulation and retains coolant mode at 300 mB per tick of actual overclocked progress.
+| Symptom             | Cause and fix                                                      |
+|----------------|------------------------------------------------------------|
+| Blocks placed but not formed      | Check the structure is correct, or switch to the auto builder                                           |
+| Overclocking on but still only 256 parallel | The temperature has not reached 20 °C yet; keep the machine running, or right-click the overclock button to preheat                              |
+| Tasks only use 256 parallel after cooling down | Enable overclocking so the temperature climbs back over the original tier threshold and it recovers automatically                                        |
+| Temperature still rising with cooling on     | Heat production exceeds cooling; use a stronger coolant, or check the fluid amount and output hatch                                   |
+| Temperature keeps falling and losing tiers after switching to Cryotheum  | Cooling exceeds heat production; use a weaker coolant, or use the smart cooling controller                                 |
+| Overheat recovery progress does not grow or resets to zero   | Confirm that Cryotheum Solution is being supplied, active cooling is on, the output hatch is clear, and nothing interrupts or reloads during recovery                          |
 
-Craft the smart cooling controller in the Large Integrated Working Station using 12 ingredient types and 512 buckets of Cryotheum Solution. See EMI for the full ingredient list.
+> Every temperature problem can be solved by installing the <ItemLink id="neoecoae:large_integrated_working_station_smart_cooling_module" />
 
+---
 
+## Thermal Difficulty: MEDIUM, EASY and NONE
 
-The server option `smartCoolingRefillThresholdPercent` defaults to `100`, topping up on every poll. A lower value refills only below that stock percentage; the interval remains 200 ticks.
+> This part gets deep
 
-<RecipeFor id="neoecoae:large_integrated_working_station_smart_cooling_module" />
+The server config `largeWorkstationThermalDifficulty` sets the difficulty of the temperature mechanic, with `NONE` / `EASY` / `MEDIUM` available and **MEDIUM** as the default; re-enter the world or restart the server after changing it. `NONE` disables the whole temperature mechanic, see the next section. The heating, cooling, overheating and smart cooling values above and below are all **EASY** rules; MEDIUM differs from it as follows:
 
-## Disabling temperature: coolant mode
+|      | EASY                                | MEDIUM (default)                                                                      |
+|------|-------------------------------------|---------------------------------------------------------------------------------|
+| Overheat shutdown | 373.15 K (100 °C)                    | **398.15 K (125 °C)**                                                            |
+| Active cooling | Fixed rate: water / custom tier 6 coolant / cryotheum 0.1 / 0.3 / 0.6 K per second | Varies with temperature: cooling per second = fixed rate × (temperature − 273.15) / 85, the same as EASY at 358.15 K, and faster the hotter it gets             |
+| Overheat penalty | None                                   | Above **358.15 K (85 °C)** it enters the overheat zone                                                    |
+| Smart cooling | Fixed 100000 AE/t, at least 300 mB/t          | Billed by the heat actually removed, see below                                                                  |
+| Processing heat | Any processing produces full-load heat, regardless of count                    | **Scales linearly with count**: load = crafts this tick ÷ 291,271, up to 100%; a full 9-tier batch of 262,144 heats at 90%, while 256 barely heats |
 
-The server option `largeWorkstationTemperatureEnabled` defaults to `true`. Set it to `false` and reopen the world or restart the server to use **coolant mode**: no heating, no overheating, and the batch limit comes directly from the coolant.
+**The overheat zone.** As the temperature climbs from 358.15 K toward 398.15 K, three penalties grow steadily:
 
-| Coolant | Batch limit |
-| --- | ---: |
-| None, or overclocking and active cooling not both enabled | 256 |
-| Water | 16,384 |
-| Custom tier-6 coolant | 65,536 |
-| Cryotheum Solution | 262,144 |
+- **Power**: the recipe's AE and FE costs are multiplied by `e^(7413 × (1/358.15 − 1/temperature))`. At 100 °C about ×2.3, at 109 °C about ×3.7, and ×8 at 125 °C. The FE portion is calculated from the original ledger, then multiplied and rounded up.
+- **Speed**: falls linearly, leaving only 40% at the shutdown line; skipped ticks neither advance nor produce processing heat.
+- **Parallel limit**: falls by the −2/3 power of the power multiplier (`parallel = power multiplier^(−2/3)`), in 5% steps; it drops fastest just above 85 °C and flattens out later, reaching 25% at the shutdown line, i.e. 262,144 at 9 tiers falls to 65,536, with an actual in-operation floor of 30%. Only new orders and refills are affected; batches already being processed do not shrink.
 
-Both **Overclock** and **Active Cooling** must be on. An overclocked batch consumes 100 mB of coolant per processing tick that actually advances (300 mB with the smart cooling controller); idle, unpowered and paused machines consume none. Insufficient coolant, a coolant tier below the batch's requirement or blocked byproducts pause the batch without losing materials or progress. Higher-tier coolant can keep lower-tier batches running.
+Processing heat inside the overheat zone also fluctuates with temperature, which affects only the temperature change and never the power bill. Combined with cooling that gets faster the hotter it is, manual temperature control settles at different equilibrium points: with the same load and coolant, starting from different temperatures can settle in completely different places, and occasionally crossing a certain temperature pushes the machine to a higher equilibrium or even to a shutdown. The controller temperature card shows the current power multiplier, speed and parallel ratio.
 
-Switching modes never discards accepted batches. Saved temperature and overheat state are kept while disabled and checked again when temperature mode returns, so an overheated machine still needs Cryotheum recovery.
+**MEDIUM smart cooling.** Holding or heating consumes no coolant; when cooling is needed, the coolant used is `300 × heat to remove ÷ cooling per 100 mB at the current temperature`, and the closer the target is to 273.15 K and the higher the load, the more is used; the running power cost is `100000 AE × (coolant used ÷ 300)²`. Module heating is billed at the manual preheat price. When the target is set inside the overheat zone, recipes are still penalised by the overheat zone rules.
+
+## Disabling the Temperature Mechanic: Coolant Mode
+
+After setting `largeWorkstationThermalDifficulty` to `NONE` and re-entering the world or restarting the server, the workstation switches to **coolant mode**: no heating is needed and it cannot overheat, and the parallel limit is set directly by the coolant tier.
+
+| Coolant                |  Parallel limit per batch |
+|--------------------|--------:|
+| No coolant, or overclocking and active cooling not both enabled |     256 |
+| Water                  |  16,384 |
+| Custom tier 6 coolant                  |  65,536 |
+| Cryotheum Solution               | 262,144 |
+
+**Overclocking** and **active cooling** must both be enabled. An overclocked batch consumes 100 mB of coolant for each processing tick it actually advances (300 mB for the smart cooling controller), and nothing is consumed while idle, unpowered or paused. It pauses when coolant runs short, the tier is below the batch requirement, or byproducts are blocked, keeping materials and progress. A higher-tier coolant can sustain lower-tier batches.
+
+Switching modes does not discard existing batches. The temperature and overheat state saved while the mechanic was off are retained, and checks resume when it is turned back on; machines that are already overheated still need to complete the cryotheum recovery.
 
 ## Processing time and energy
 
-- **Processing time.** Newly accepted batches currently process in **one tick**. Parallelism determines simultaneous operations, and total per-craft costs stay unchanged. EMI retain the converted source-recipe duration as a reference rather than the workstation's actual runtime; the source duration's 200-tick cap do not limit new batches. Multiplied patterns scale materials and costs proportionally; new batches still process in one tick. Waiting for output space does not charge processing energy; energy or cooling shortages preserve progress. Previously accepted tasks retain their recorded duration, costs and paid progress without being repriced during processing.
+- **Processing time.** Newly accepted batches currently process in **one tick**. Parallelism determines simultaneous operations, and total per-craft costs stay unchanged. EMI retains the converted source-recipe duration as a reference rather than the workstation's actual runtime; the source duration's 200-tick cap does not limit new batches. Multiplied patterns scale materials and costs proportionally; new batches still process in one tick. Waiting for output space does not charge processing energy; energy or cooling shortages preserve progress. Previously accepted tasks retain their recorded duration, costs and paid progress without being repriced during processing.
 
 ## Custom cooling recipes in modpacks
 
@@ -257,21 +214,8 @@ The large workstation maps a cooling recipe's `max_overclock` capability to an e
 
 The Active Cooling tooltip shows both the recipe's maximum overclock and the effective workstation cooling band. Byproducts follow the custom recipe's input/output ratio. Insufficient output space prevents coolant consumption; in coolant mode, the batch retains its inputs and progress until output space becomes available. Custom capabilities do not increase the existing bands' cooling rates or change the requirement for 15 seconds of uninterrupted cryotheum cooling to recover from overheating.
 
-
 ## GTO recipes and energy
 
 This edition uses native ECO and GTO progression. The large workstation needs no addon upgrade card and supports up to 12 item inputs. GTO processing energy follows the recipe duration at 1 EU = 8 AE. Existing tasks retain their materials, progress and payment records.
 
-
 The smart controller uses the existing AE2 Import Bus as its network-pull component. Its remaining material and coolant requirements follow the workstation recipe.
-
-## Troubleshooting
-
-| Symptom | Cause and fix |
-| --- | --- |
-| Blocks are placed but the structure doesn't form | Check that the controller is in the middle of the upper front row and that the lower back row reads "output hatch, interface, input hatch" from behind; or use auto-build |
-| Overclocking is on but capacity is still 256 | Temperature is below 20%; let recipes run or right-click Overclock to preheat |
-| A task only uses 256 after cooling down | Temporary portion mode; it recovers once overclocked and back at its original threshold |
-| Temperature keeps rising with cooling on | Heating exceeds cooling; use a stronger coolant or check the coolant level and output hatch |
-| With Cryotheum, temperature keeps falling and drops a tier | Cooling exceeds heating; use a weaker coolant or the smart cooling controller |
-| Overheat recovery doesn't advance or resets | Supply real Cryotheum Solution with Active Cooling on and a clear output hatch, without interruptions or reloads |
