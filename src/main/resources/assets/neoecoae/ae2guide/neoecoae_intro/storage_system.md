@@ -138,3 +138,7 @@ The GUI displays:
 The communication IO port defaults to Storage mode, exposing local matrices to the ME network. Input moves network stock into this host; Output moves host stock into other network storage. Its 27 filters allow everything when empty and otherwise match complete resource keys. Hold a sample and left-click to set, or right-click to clear; samples are not consumed. Fluid containers select their fluid unless Shift is held to select the container item.
 
 Ignore Creative Storage Input defaults to on and affects Input only. Exclude Storage Bus Containers defaults to on and affects both directions. Check these switches, filters and destination capacity if nothing moves. Capacity utilization and resource distribution describe space usage and inventory composition separately; hover for exact amounts.
+
+## Recovering an Infinite Storage Domain
+
+An administrator can run `/neoecoae storage_recover <uuid>` in game, then right-click a formed host already in infinite mode with their main hand. A replacement host must have an empty current domain. Recover the host's current UUID to register its remaining member matrices again. The original domain must exist in the current world save and be free of other loaded hosts. Finish any pending migrations or restores and resolve data errors first. Recovery reattaches the host to the existing inventory.

@@ -16,13 +16,16 @@ import appeng.api.stacks.AEKey;
 import appeng.api.storage.IStorageProvider;
 import appeng.api.storage.MEStorage;
 import net.minecraft.core.UUIDUtil;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -489,6 +492,93 @@ final class ECOInfiniteStorageModeController {
             refreshHostAccess();
         }
         return mountedEngine;
+    }
+
+    @Nullable
+    Component recoverDomain(UUID domainId) {
+        String prefix = "command.neoecoae.storage_recover.";
+        if (!(host.getLevel() instanceof ServerLevel level) || host.isStorageServerStopping()
+                || !host.isFormed() || host.getCluster() == null
+                || host.storageHostMode() != ECOStorageHostMode.FORMED_INFINITE
+                || !host.hasRequiredInfiniteComponents() || host.isInfiniteExitRequested()
+                || host.infiniteRestore().isRestoring()) {
+            return Component.translatable(prefix + "invalid_host");
+        }
+        MinecraftServer server = level.getServer();
+        if (!ECOInfiniteStorageDomains.exists(server, domainId)) {
+            return Component.translatable(prefix + "not_found", domainId.toString());
+        }
+        UUID previousDomain = host.infiniteDomainId();
+        ECOInfiniteStorageEngine previous = getEngine();
+        boolean sameDomain = domainId.equals(previousDomain);
+        if (previous == null || !previous.canExitOrRestore() || !previous.canUseMountedStorage()
+                || (!sameDomain && !previous.isEmpty())) {
+            return Component.translatable(prefix + "occupied");
+        }
+        if (ECOInfiniteStorageDomains.mountedHosts(server, domainId) > (sameDomain ? 1 : 0)) {
+            return Component.translatable(prefix + "mounted");
+        }
+        Set<UUID> identities = new HashSet<>();
+        List<ECODriveBlockEntity> toRetag = new ArrayList<>();
+        for (ECODriveBlockEntity drive : host.getCluster().getDrives()) {
+            ItemStack stack = drive.getCellStack();
+            if (ECOInfiniteStorageMember.isMigrating(stack)) {
+                return Component.translatable(prefix + "invalid_members");
+            }
+            if (!ECOInfiniteStorageMember.isMember(stack)) continue;
+            boolean alreadyBound = ECOInfiniteStorageMember.isMemberOf(stack, domainId);
+            var identity = ECOInfiniteStorageMember.getIdentity(stack);
+            if ((!alreadyBound && !ECOInfiniteStorageMember.isMemberOf(stack, previousDomain))
+                    || identity.isEmpty() || !identities.add(identity.get())) {
+                return Component.translatable(prefix + "invalid_members");
+            }
+            if (!alreadyBound) toRetag.add(drive);
+        }
+
+        ECOInfiniteStorageEngine recovered = ECOInfiniteStorageDomains.acquireExisting(level, domainId);
+        try {
+            if (!recovered.canExitOrRestore() || !recovered.canUseMountedStorage()) {
+                return Component.translatable(prefix + "unhealthy");
+            }
+            int attempted = 0;
+            try {
+                for (ECODriveBlockEntity drive : toRetag) {
+                    attempted++;
+                    ECOInfiniteStorageMember.markMember(drive.getCellStack(), domainId);
+                }
+            } catch (IllegalStateException failure) {
+                for (ECODriveBlockEntity drive : toRetag.subList(0, attempted)) {
+                    try {
+                        ECOInfiniteStorageMember.markMember(drive.getCellStack(), previousDomain);
+                    } catch (IllegalStateException rollbackFailure) {
+                        failure.addSuppressed(rollbackFailure);
+                    }
+                }
+                host.invalidateInfiniteMembers();
+                host.storageFaults().report("domain_recovery", failure.getMessage(), level.getGameTime(), failure);
+                return Component.translatable(prefix + "write_failed");
+            }
+            release();
+            host.setInfiniteDomainId(domainId);
+            host.infiniteMemberIds().clear();
+            host.infiniteMemberIds().addAll(identities);
+            host.infiniteMigrationSourceIds().clear();
+            for (ECODriveBlockEntity drive : toRetag) {
+                drive.setChanged();
+                drive.markForUpdate();
+            }
+            host.invalidateInfiniteMembers();
+            getEngine();
+            host.infiniteRestore().invalidateExtractionCheck();
+            host.invalidateStorageStatistics();
+            host.refreshDriveStorageProviders();
+            host.storageFaults().recovered("domain_recovery");
+            host.setChanged();
+            host.markForUpdate();
+            return null;
+        } finally {
+            ECOInfiniteStorageDomains.release(server, domainId);
+        }
     }
 
     void release() {

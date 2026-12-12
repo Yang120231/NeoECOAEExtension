@@ -91,6 +91,7 @@
   "command.neoecoae.storage_recover.select_host": "Right-click a host that is already in infinite mode.",
   "command.neoecoae.storage_recover.success": "Infinite storage recovered: %s",
   "command.neoecoae.storage_recover.unhealthy": "Cannot recover: the original storage domain has unresolved data or persistence failures, or pending backfill.",
+  "command.neoecoae.storage_recover.write_failed": "Cannot recover: a member matrix could not be saved. See the server log for details.",
   "fluid.neoecoae.cryotheum_solution": "Cryotheum Solution",
   "gui.ae2.ConfirmCraftCpuStatus": "Storage: %s; Co-Processing Units: %s",
   "gui.ae2.ConfirmCraftNoCpu": "Storage: N/A; Co-Processing Units: N/A",

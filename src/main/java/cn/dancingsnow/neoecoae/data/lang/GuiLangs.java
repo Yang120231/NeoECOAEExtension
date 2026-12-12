@@ -28,6 +28,7 @@ public class GuiLangs {
         provider.add("command.neoecoae.storage_recover.mounted", "Cannot recover: another loaded host is using this UUID.");
         provider.add("command.neoecoae.storage_recover.invalid_members", "Cannot recover: the host contains invalid, duplicate, migrating, or foreign-domain member matrices.");
         provider.add("command.neoecoae.storage_recover.unhealthy", "Cannot recover: the original storage domain has unresolved data or persistence failures, or pending backfill.");
+        provider.add("command.neoecoae.storage_recover.write_failed", "Cannot recover: a member matrix could not be saved. See the server log for details.");
         provider.add("gui.neoecoae.crafting_report.export_too_large", "This material list is too large to export as one image.");
         provider.add("gui.neoecoae.crafting_graph.details.firings", "Crafts: %s");
         provider.add("gui.neoecoae.crafting_graph.details.outputs", "Outputs: %s");
