@@ -192,12 +192,17 @@ public final class ECOCraftConfirmScreen extends AEBaseScreen<CraftConfirmMenu> 
                 .withStyle(neColor -> neColor.withColor(AE2_TEXT_DARK));
         }
 
+        boolean partialShortage = (Object) menu instanceof ECOCraftConfirmMenuMode mode
+            && (mode.neoecoae$getPlanningStatus() == PlanningStatus.CYCLE_UNRESOLVED
+                || mode.neoecoae$getPlanningStatus() == PlanningStatus.PARTIAL)
+            && !mode.neoecoae$provenInfeasible() && materialData.hasMissingInputs();
         if ((Object) menu instanceof ECOCraftConfirmMenuMode mode
-                && mode.neoecoae$getPlanningStatus() == PlanningStatus.CYCLE_UNRESOLVED) {
+                && (mode.neoecoae$getPlanningStatus() == PlanningStatus.CYCLE_UNRESOLVED || partialShortage)) {
             boolean retainedMaterials = materialData.hasMaterialDetails();
             boolean seedEstimate = materialData.hasEstimatedStartupSeed();
             cpuDetails = Component.translatable(seedEstimate
-                    ? "gui.neoecoae.crafting_report.seed_requirement_unknown" : retainedMaterials
+                    ? "gui.neoecoae.crafting_report.seed_requirement_unknown" : partialShortage
+                    ? "gui.neoecoae.crafting_report.partial_shortage" : retainedMaterials
                     ? "gui.neoecoae.crafting_report.search_incomplete"
                     : "gui.neoecoae.crafting_report.planning_failed")
                 .withStyle(neColor -> neColor.withColor(0x604100));
@@ -211,8 +216,9 @@ public final class ECOCraftConfirmScreen extends AEBaseScreen<CraftConfirmMenu> 
             cpuDetails = Component.translatable("gui.neoecoae.crafting_report.planning_failed")
                 .withStyle(neColor -> neColor.withColor(0x752121));
             incompleteBytes = true;
-            selectCPU.setTooltip(net.minecraft.client.gui.components.Tooltip.create(
-                Component.literal(mode.neoecoae$getPlanningStatus() + "\n" + mode.neoecoae$getPlanningDiagnostic())));
+            selectCPU.setTooltip(createPlanningDiagnosticTooltip(mode));
+        } else if (unrepresentable && !((ECOCraftConfirmMenuMode) (Object) menu).neoecoae$exactPlanReady()) {
+            selectCPU.setTooltip(createPlanningDiagnosticTooltip((ECOCraftConfirmMenuMode) (Object) menu));
         } else {
             selectCPU.setTooltip(null);
         }
@@ -220,10 +226,11 @@ public final class ECOCraftConfirmScreen extends AEBaseScreen<CraftConfirmMenu> 
             boolean shortage = mode.neoecoae$provenInfeasible()
                 || mode.neoecoae$getPlanningStatus() == PlanningStatus.MISSING_ITEMS
                 || mode.neoecoae$getPlanningStatus() == PlanningStatus.PLANNED_BUT_AMOUNT_UNREPRESENTABLE;
-            if (shortage && (!materialData.missing().isEmpty() || mode.neoecoae$provenInfeasible())) {
+            boolean showPartialPlan = shortage && (!materialData.missing().isEmpty() || mode.neoecoae$provenInfeasible());
+            if (showPartialPlan) {
                 cpuDetails = GuiText.PartialPlan.text();
             }
-            if (shortage) {
+            if (shortage && (!unrepresentable || mode.neoecoae$exactPlanReady() || showPartialPlan)) {
                 // Quantities belong to their existing material cells, not a second CPU tooltip list.
                 selectCPU.setTooltip(null);
             }
@@ -232,7 +239,7 @@ public final class ECOCraftConfirmScreen extends AEBaseScreen<CraftConfirmMenu> 
         setTextContent(TEXT_ID_DIALOG_TITLE, Component.empty());
         setTextContent("complex_tree_hint", (Object) menu instanceof ECOCraftConfirmMenuMode mode
                 && mode.neoecoae$getPlanningStatus() == PlanningStatus.CYCLE_UNRESOLVED
-                && !mode.neoecoae$provenInfeasible()
+                && !mode.neoecoae$provenInfeasible() && !partialShortage
             ? Component.translatable(materialData.hasEstimatedStartupSeed()
                     ? "gui.neoecoae.crafting_report.seed_requirement_unknown"
                     : "gui.neoecoae.crafting_report.complex_tree_hint").withStyle(neColor -> neColor.withColor(0xFFCC66))
@@ -712,6 +719,15 @@ public final class ECOCraftConfirmScreen extends AEBaseScreen<CraftConfirmMenu> 
         CraftingPlanSummary plan = menu.getPlan();
         if (plan == null || index >= plan.getEntries().size()) return null;
         return plan.getEntries().get(index).getWhat();
+    }
+
+    private static net.minecraft.client.gui.components.Tooltip createPlanningDiagnosticTooltip(
+            ECOCraftConfirmMenuMode mode) {
+        String diagnostic = mode.neoecoae$getPlanningDiagnostic();
+        String text = diagnostic.isBlank()
+            ? String.valueOf(mode.neoecoae$getPlanningStatus())
+            : mode.neoecoae$getPlanningStatus() + "\n" + diagnostic;
+        return net.minecraft.client.gui.components.Tooltip.create(Component.literal(text));
     }
 
     private boolean isDiagnosticShell() {
