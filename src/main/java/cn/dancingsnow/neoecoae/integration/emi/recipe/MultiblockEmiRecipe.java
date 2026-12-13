@@ -5,10 +5,12 @@ import cn.dancingsnow.neoecoae.integration.xei.multiblock.MultiBlockInfoWrapper;
 import cn.dancingsnow.neoecoae.multiblock.definition.MultiBlockContext;
 import cn.dancingsnow.neoecoae.multiblock.definition.MultiBlockDefinition;
 import cn.dancingsnow.neoecoae.platform.ui.runtime.integration.xei.emi.ModularUIEMIRecipe;
+import com.gtocore.common.data.GTOItems;
 import com.lowdragmc.lowdraglib.utils.TrackedDummyWorld;
 import dev.emi.emi.api.recipe.EmiRecipeCategory;
 import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
 
@@ -70,7 +72,11 @@ public class MultiblockEmiRecipe extends ModularUIEMIRecipe {
 
     @Override
     public List<EmiStack> getOutputs() {
-        return List.of(EmiStack.of(definition.getOwner().value()));
+        // GTO orders the entire structure, including its controller. The controller cannot also be the output.
+        var order = GTOItems.ORDER.asStack();
+        var controller = definition.getOwner().value().asItem();
+        order.getOrCreateTag().putString("marker_id", BuiltInRegistries.ITEM.getKey(controller).toString());
+        return List.of(EmiStack.of(order));
     }
 
     @Override
