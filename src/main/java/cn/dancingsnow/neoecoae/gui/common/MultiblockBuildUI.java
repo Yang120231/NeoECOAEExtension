@@ -94,6 +94,8 @@ public final class MultiblockBuildUI {
                     .textWrap(TextWrap.NONE).textColor(0x413f54).textShadow(false));
             }
             if ("multiblock-build-root".equals(element.getId())) {
+                // Keep the entire draggable window above the raised host toolbar icons.
+                element.style(style -> style.zIndex(100));
                 ((SpriteTexture) element.getStyle().backgroundTexture()).setBorder(1, 1, 1, 3);
                 element.setDisplay(false);
             }
