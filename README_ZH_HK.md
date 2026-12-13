@@ -34,7 +34,7 @@ Neo ECO AE Extension 是 Applied Energistics 2 的擴充模組，為 ME 網絡�
 | GTO GTCEu | `26.11.20` |
 | GTO AE2 | `15.2611.8` |
 
-GuideME 與 LDLib 為必要基礎依賴，具體宣告見 [Mod 中繼資料](src/main/resources/META-INF/mods.toml)。本專版僅保留 GTO 聯動。
+LDLib 為必要依賴。客戶端可選裝 GuideME，安裝後可透過主機和工作站的問號按鈕開啟對應教學。版本要求見 [Mod 中繼資料](src/main/resources/META-INF/mods.toml)。本專版僅保留 GTO 聯動。
 
 GTO 專版適配原生合成 CPU、樣板快取批次投料、容量檢查、程式電路、加工狀態、CPU 列表同步、精確數量及巢狀網絡儲存。GTO 樣板修改器 Pro 可修改通訊介面內的樣板，工作站配方支援重新載入。
 

@@ -12,6 +12,7 @@ import cn.dancingsnow.neoecoae.client.rendering.FixedBlockEntityRenderers;
 import cn.dancingsnow.neoecoae.client.renderer.blockentity.ECOComputationDriveRenderer;
 import cn.dancingsnow.neoecoae.client.renderer.blockentity.ECOComputationCoolingControllerRenderer;
 import cn.dancingsnow.neoecoae.client.renderer.blockentity.ECODriveRenderer;
+import cn.dancingsnow.neoecoae.gui.common.GuideButton;
 import cn.dancingsnow.neoecoae.gui.theme.NETextures;
 import cn.dancingsnow.neoecoae.menu.LargeIntegratedWorkingStationPatternProviderMenu;
 import appeng.init.client.InitScreens;
@@ -46,6 +47,7 @@ public class NeoECOAEClient {
             net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(
                 cn.dancingsnow.neoecoae.client.diagnostics.ClientStartupProbe::tick);
         }
+        GuideButton.registerClientGuide();
         NEExtraModels.register();
         modBus.addListener(NeoECOAEClient::onClientSetup);
         modBus.addListener((net.minecraftforge.client.event.RegisterClientReloadListenersEvent event) ->

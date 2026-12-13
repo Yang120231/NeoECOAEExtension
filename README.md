@@ -34,7 +34,7 @@ The following table lists the supported environment and pinned build dependencie
 | GTO GTCEu | `26.11.20` |
 | GTO AE2 | `15.2611.8` |
 
-GuideME and LDLib are required infrastructure dependencies; see the [mod metadata](src/main/resources/META-INF/mods.toml). This edition retains only GTO integration.
+LDLib is required. Installing GuideME on the client enables the help buttons on hosts and workstations. See the [mod metadata](src/main/resources/META-INF/mods.toml). This edition retains only GTO integration.
 
 This edition adapts GTO's native crafting CPU, pattern-buffer batch submission, capacity checks, programmed circuits, machine progress, CPU-list synchronization, exact amounts and nested storage. GTO Pattern Modifier Pro can edit communication-interface patterns, and workstation recipes support reloading.
 
