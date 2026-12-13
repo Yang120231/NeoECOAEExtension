@@ -330,7 +330,11 @@ final class ComputationCpuStatusPanel extends BindableValue<CompoundTag> {
             .layout(layout -> layout.heightPercent(100).setAspectRatio(1f))
             .style(style -> style.backgroundTexture(AETextures.icon(ECOIcon.CRAFT_HAMMER))));
         graphButton.setActive(false);
-        HostElements.tooltips(graphButton, Component.translatable("gui.neoecoae.crafting_graph.open"));
+        graphButton.addEventListener(UIEvents.HOVER_TOOLTIPS, event -> {
+            String key = graphPending ? "gui.neoecoae.crafting_report.loading_details"
+                : graphButton.isActive() ? "gui.neoecoae.crafting_graph.open" : "gui.neoecoae.crafting_graph.no_task";
+            event.hoverTooltips = HoverTooltips.empty().append(Component.translatable(key));
+        });
         graphButton.setOnClick(event -> {
             if (event.button != 0 || graphPending) return;
             var minecraft = Minecraft.getInstance();

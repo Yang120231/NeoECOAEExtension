@@ -867,6 +867,7 @@ public class GuiLangs {
         provider.add("gui.neoecoae.crafting_report.quantity_unknown", "Quantity unknown");
         provider.add("gui.neoecoae.crafting_report.planning_failed", "Planning incomplete (hover CPU for details)");
         provider.add("gui.neoecoae.crafting_report.solving_large_cycle", "[ECO] Solving large cycle");
+        provider.add("gui.neoecoae.crafting_graph.no_task", "No active crafting task to preview");
         provider.add("gui.neoecoae.crafting_graph.open", "Planning Graph");
         provider.add("gui.neoecoae.crafting_graph.title", "ECO Crafting Planning Graph");
         provider.add("gui.neoecoae.crafting_graph.search", "Search");

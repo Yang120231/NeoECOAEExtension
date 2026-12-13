@@ -722,6 +722,7 @@
   "gui.neoecoae.crafting_report.cycle_planning_enabled": "存在迴圈",
   "gui.neoecoae.crafting_report.cycle_planning_disabled": "未開啟迴圈規劃",
   "gui.neoecoae.crafting_report.missing_startup_seed": "缺少啟動種子",
+  "gui.neoecoae.crafting_graph.no_task": "暫無可檢視的合成任務",
   "gui.neoecoae.crafting_graph.open": "規劃圖",
   "gui.neoecoae.crafting_graph.title": "ECO 合成規劃圖",
   "gui.neoecoae.crafting_graph.search": "搜尋",

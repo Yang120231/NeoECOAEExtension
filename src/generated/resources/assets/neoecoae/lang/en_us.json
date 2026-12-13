@@ -470,6 +470,7 @@
   "gui.neoecoae.crafting_graph.details.unsupported": "Unsupported: %s",
   "gui.neoecoae.crafting_graph.details.witness_steps": "Witness steps: %s",
   "gui.neoecoae.crafting_graph.node.pending_craft": "Pending craft",
+  "gui.neoecoae.crafting_graph.no_task": "No active crafting task to preview",
   "gui.neoecoae.crafting_graph.open": "Planning Graph",
   "gui.neoecoae.crafting_graph.recursion.added_material": "External: %s ×%s",
   "gui.neoecoae.crafting_graph.recursion.amount": "Quantity: %s",
