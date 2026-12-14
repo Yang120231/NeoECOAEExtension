@@ -1,0 +1,44 @@
+name: Feature Request / 功能建议
+description: Suggest an improvement or new behavior. / 提出改进或新功能建议。
+labels: ["enhancement"]
+body:
+  - type: input
+    id: eco_version
+    attributes:
+      label: ECO 版本 / ECO version
+      placeholder: "20.5.11-GTO"
+    validations:
+      required: true
+
+  - type: input
+    id: gto_version
+    attributes:
+      label: GTO 版本 / GTO version
+      description: 未使用 GTO 时请填「不适用」。 / Enter N/A if you don't use GTO.
+      placeholder: "0.6.33"
+    validations:
+      required: true
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary / 概要
+      description: Describe the requested feature or change. / 请描述希望新增或修改的内容。
+    validations:
+      required: true
+
+  - type: textarea
+    id: reason
+    attributes:
+      label: Why Is This Useful? / 为什么需要这个功能？
+      description: Explain the use case or problem this would solve. / 请说明使用场景，或它能解决什么问题。
+    validations:
+      required: true
+
+  - type: textarea
+    id: details
+    attributes:
+      label: Additional Details / 补充信息
+      description: Add screenshots, examples, recipes, configs, or compatibility notes if needed. / 如有需要，请补充截图、示例、配方、配置或兼容性说明。
+    validations:
+      required: false
