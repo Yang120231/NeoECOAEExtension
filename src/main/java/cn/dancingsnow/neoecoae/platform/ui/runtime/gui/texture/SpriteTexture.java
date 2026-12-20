@@ -2,20 +2,23 @@ package cn.dancingsnow.neoecoae.platform.ui.runtime.gui.texture;
 
 import cn.dancingsnow.neoecoae.NeoECOAE;
 import cn.dancingsnow.neoecoae.platform.ui.runtime.math.Size;
+import com.lowdragmc.lowdraglib.gui.texture.ResourceTexture;
 import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.math.Axis;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.HashMap;
 import java.util.Map;
 import javax.imageio.ImageIO;
-import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraftforge.fml.ModList;
-import org.slf4j.LoggerFactory;
-import com.lowdragmc.lowdraglib.gui.texture.ResourceTexture;
-import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraftforge.fml.ModList;
+import org.slf4j.LoggerFactory;
 
 /** Retains pixel atlas rectangles and nine-slice borders, with the real LDLib1 texture renderer. */
 public class SpriteTexture implements IGuiTexture {
@@ -37,7 +40,7 @@ public class SpriteTexture implements IGuiTexture {
 
     private static final Map<ResourceLocation, Atlas> ATLASES = new HashMap<>();
 
-    @net.minecraftforge.api.distmarker.OnlyIn(net.minecraftforge.api.distmarker.Dist.CLIENT)
+    @OnlyIn(Dist.CLIENT)
     public static void clearDimensionCache() {
         ATLASES.forEach((location, atlas) -> {
             if (!location.equals(atlas.texture())) {
@@ -47,11 +50,13 @@ public class SpriteTexture implements IGuiTexture {
         ATLASES.clear();
     }
 
-    @net.minecraftforge.api.distmarker.OnlyIn(net.minecraftforge.api.distmarker.Dist.CLIENT)
+    @OnlyIn(Dist.CLIENT)
     private static Atlas loadAtlas(ResourceLocation location) {
         var minecraft = Minecraft.getInstance();
-        try (var stream = minecraft.getResourceManager().open(location);
-                var input = ImageIO.createImageInputStream(stream)) {
+        try (
+                var stream = minecraft.getResourceManager().open(location);
+                var input = ImageIO.createImageInputStream(stream)
+        ) {
             var readers = ImageIO.getImageReaders(input);
             if (!readers.hasNext()) {
                 throw new IOException("Unsupported image");
@@ -108,49 +113,117 @@ public class SpriteTexture implements IGuiTexture {
             .setBorder(borderLT.x,borderLT.y,borderRB.x,borderRB.y).setColor(color).setWrapMode(wrapMode);
         result.copyTransform(this); return result;
     }
-    @net.minecraftforge.api.distmarker.OnlyIn(net.minecraftforge.api.distmarker.Dist.CLIENT)
-    @Override public void draw(GuiGraphics graphics,float mouseX,float mouseY,float x,float y,float width,float height,float partialTicks) {
+
+    @OnlyIn(Dist.CLIENT)
+    @Override
+    public void draw(
+            GuiGraphics graphics,
+            float mouseX,
+            float mouseY,
+            float x,
+            float y,
+            float width,
+            float height,
+            float partialTicks
+    ) {
         graphics.pose().pushPose();
-        graphics.pose().translate(x+width/2+offsetX,y+height/2+offsetY,0);
-        graphics.pose().scale(scale,scale,1);
-        graphics.pose().mulPose(com.mojang.math.Axis.ZP.rotationDegrees(rotation));
-        drawInternal(graphics,mouseX,mouseY,-width/2,-height/2,width,height,partialTicks);
+        graphics.pose().translate(x + width / 2 + offsetX, y + height / 2 + offsetY, 0);
+        graphics.pose().scale(scale, scale, 1);
+        graphics.pose().mulPose(Axis.ZP.rotationDegrees(rotation));
+        drawInternal(graphics, mouseX, mouseY, -width / 2, -height / 2, width, height, partialTicks);
         graphics.pose().popPose();
     }
-    @net.minecraftforge.api.distmarker.OnlyIn(net.minecraftforge.api.distmarker.Dist.CLIENT)
-    protected void drawInternal(GuiGraphics graphics,float mouseX,float mouseY,float x,float y,float width,float height,float partialTicks) {
-        if (image == null || width <= 0 || height <= 0) return;
+
+    @OnlyIn(Dist.CLIENT)
+    protected void drawInternal(
+            GuiGraphics graphics,
+            float mouseX,
+            float mouseY,
+            float x,
+            float y,
+            float width,
+            float height,
+            float partialTicks
+    ) {
+        if (image == null || width <= 0 || height <= 0) {
+            return;
+        }
+
         var atlas = ATLASES.computeIfAbsent(image, SpriteTexture::loadAtlas);
         if (atlas.width() == 0 || atlas.height() == 0) {
             return;
         }
+
         int atlasWidth = atlas.width();
         int atlasHeight = atlas.height();
-        float sw=spriteSize.width>0?spriteSize.width:atlasWidth;
-        float sh=spriteSize.height>0?spriteSize.height:atlasHeight;
+        float spriteWidth = spriteSize.width > 0 ? spriteSize.width : atlasWidth;
+        float spriteHeight = spriteSize.height > 0 ? spriteSize.height : atlasHeight;
+
         RenderSystem.enableBlend();
-        RenderSystem.setShaderColor((color>>16&255)/255f,(color>>8&255)/255f,(color&255)/255f,(color>>>24)/255f);
+        RenderSystem.setShaderColor(
+                (color >> 16 & 255) / 255f,
+                (color >> 8 & 255) / 255f,
+                (color & 255) / 255f,
+                (color >>> 24) / 255f
+        );
         try {
-            float factorX=Math.min(1,sw/Math.max(1,borderLT.x+borderRB.x));
-            float factorY=Math.min(1,sh/Math.max(1,borderLT.y+borderRB.y));
-            float l=borderLT.x*factorX,r=borderRB.x*factorX,t=borderLT.y*factorY,b=borderRB.y*factorY;
-            float dx=Math.min(1,width/Math.max(1,l+r)),dy=Math.min(1,height/Math.max(1,t+b));
-            float[] us={0,l,sw-r,sw}, vs={0,t,sh-b,sh};
-            float[] xs={x,x+l*dx,x+width-r*dx,x+width},ys={y,y+t*dy,y+height-b*dy,y+height};
-            for(int row=0;row<3;row++) for(int col=0;col<3;col++) {
-                float uw=us[col+1]-us[col],vh=vs[row+1]-vs[row];
-                float dw=xs[col+1]-xs[col],dh=ys[row+1]-ys[row];
-                if(uw<=0||vh<=0||dw<=0||dh<=0)continue;
-                var tex=new ResourceTexture(atlas.texture(),(spritePosition.x+us[col])/atlasWidth,
-                    (spritePosition.y+vs[row])/atlasHeight,uw/atlasWidth,vh/atlasHeight);
-                if(wrapMode==WrapMode.REPEAT&&(row==1||col==1)) {
-                    float tw=col==1?uw:dw,th=row==1?vh:dh;
-                    for(float yy=0;yy<dh;yy+=th)for(float xx=0;xx<dw;xx+=tw){
-                        float cw=Math.min(tw,dw-xx),ch=Math.min(th,dh-yy);
-                        tex.drawSubArea(graphics,xs[col]+xx,ys[row]+yy,cw,ch,0,0,cw/tw,ch/th);
+            float factorX = Math.min(1, spriteWidth / Math.max(1, borderLT.x + borderRB.x));
+            float factorY = Math.min(1, spriteHeight / Math.max(1, borderLT.y + borderRB.y));
+            float left = borderLT.x * factorX;
+            float right = borderRB.x * factorX;
+            float top = borderLT.y * factorY;
+            float bottom = borderRB.y * factorY;
+            float scaleX = Math.min(1, width / Math.max(1, left + right));
+            float scaleY = Math.min(1, height / Math.max(1, top + bottom));
+
+            float[] sourceX = {0, left, spriteWidth - right, spriteWidth};
+            float[] sourceY = {0, top, spriteHeight - bottom, spriteHeight};
+            float[] targetX = {x, x + left * scaleX, x + width - right * scaleX, x + width};
+            float[] targetY = {y, y + top * scaleY, y + height - bottom * scaleY, y + height};
+
+            for (int row = 0; row < 3; row++) {
+                for (int col = 0; col < 3; col++) {
+                    float sourceWidth = sourceX[col + 1] - sourceX[col];
+                    float sourceHeight = sourceY[row + 1] - sourceY[row];
+                    float targetWidth = targetX[col + 1] - targetX[col];
+                    float targetHeight = targetY[row + 1] - targetY[row];
+                    if (sourceWidth <= 0 || sourceHeight <= 0 || targetWidth <= 0 || targetHeight <= 0) {
+                        continue;
                     }
-                } else tex.draw(graphics,(int)mouseX,(int)mouseY,xs[col],ys[row],Math.round(dw),Math.round(dh));
+
+                    var texture = new ResourceTexture(
+                            atlas.texture(),
+                            (spritePosition.x + sourceX[col]) / atlasWidth,
+                            (spritePosition.y + sourceY[row]) / atlasHeight,
+                            sourceWidth / atlasWidth, sourceHeight / atlasHeight
+                    );
+                    if (wrapMode == WrapMode.REPEAT && (row == 1 || col == 1)) {
+                        float tileWidth = col == 1 ? sourceWidth : targetWidth;
+                        float tileHeight = row == 1 ? sourceHeight : targetHeight;
+                        for (float tileY = 0; tileY < targetHeight; tileY += tileHeight) {
+                            for (float tileX = 0; tileX < targetWidth; tileX += tileWidth) {
+                                float drawWidth = Math.min(tileWidth, targetWidth - tileX);
+                                float drawHeight = Math.min(tileHeight, targetHeight - tileY);
+                                texture.drawSubArea(
+                                        graphics,
+                                        targetX[col] + tileX, targetY[row] + tileY,
+                                        drawWidth, drawHeight,
+                                        0, 0,
+                                        drawWidth / tileWidth, drawHeight / tileHeight
+                                );
+                            }
+                        }
+                    } else {
+                        texture.draw(
+                                graphics, (int) mouseX, (int) mouseY,
+                                targetX[col], targetY[row],
+                                Math.round(targetWidth), Math.round(targetHeight)
+                        );
+                    }
+                }
             }
-        } finally { RenderSystem.setShaderColor(1,1,1,1); }
+        } finally {
+            RenderSystem.setShaderColor(1, 1, 1, 1);
+        }
     }
 }

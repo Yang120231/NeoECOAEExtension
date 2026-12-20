@@ -32,23 +32,23 @@ public class CpuSelectionListMixin {
     private Blitter buttonBg;
 
     @Inject(
-        method = "drawBackgroundLayer",
-        at = @At(
-            value = "INVOKE",
-            target = "Lcom/mojang/blaze3d/vertex/PoseStack;popPose()V",
-            shift = At.Shift.AFTER,
-            // The AE2 method keeps its name, but this Minecraft invocation is SRG in release JARs.
-            remap = true
-        )
+            method = "drawBackgroundLayer",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lcom/mojang/blaze3d/vertex/PoseStack;popPose()V",
+                    shift = At.Shift.AFTER,
+                    // The AE2 method keeps its name, but this Minecraft invocation is SRG in release JARs.
+                    remap = true
+            )
     )
     private void onDrawBackgroundLayer(
-        GuiGraphics guiGraphics,
-        Rect2i bounds,
-        Point mouse,
-        CallbackInfo ci,
-        @Local(name = "cpu") CraftingStatusMenu.CraftingCpuListEntry cpu,
-        @Local(name = "x") int x,
-        @Local(name = "y") int y
+            GuiGraphics guiGraphics,
+            Rect2i bounds,
+            Point mouse,
+            CallbackInfo ci,
+            @Local(name = "cpu") CraftingStatusMenu.CraftingCpuListEntry cpu,
+            @Local(name = "x") int x,
+            @Local(name = "y") int y
     ) {
         ResourceLocation texture = IOverlayTextureHolder.of(cpu).neoecoae$getOverlay();
         if (texture != null) {
@@ -73,14 +73,17 @@ public class CpuSelectionListMixin {
     }
 
     @WrapOperation(
-        method = "getTooltip",
-        at = @At(
-            value = "INVOKE",
-            target = "Lappeng/core/localization/Tooltips;ofBytes(J)Lnet/minecraft/network/chat/MutableComponent;"
-        )
+            method = "getTooltip",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lappeng/core/localization/Tooltips;ofBytes(J)Lnet/minecraft/network/chat/MutableComponent;"
+            )
     )
-    private MutableComponent wrapStorageTooltip(long storage, Operation<MutableComponent> original,
-            @Local(name = "cpu") CraftingStatusMenu.CraftingCpuListEntry cpu) {
+    private MutableComponent wrapStorageTooltip(
+            long storage,
+            Operation<MutableComponent> original,
+            @Local(name = "cpu") CraftingStatusMenu.CraftingCpuListEntry cpu
+    ) {
         if (!ECOCraftingCpuListEntry.isEcoCpu(cpu)) {
             return original.call(storage);
         }
