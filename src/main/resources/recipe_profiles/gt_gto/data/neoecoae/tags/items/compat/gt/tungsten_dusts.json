@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "gtceu:tungsten_dust",
+      "required": false
+    },
+    "#forge:dusts/tungsten"
+  ]
+}
