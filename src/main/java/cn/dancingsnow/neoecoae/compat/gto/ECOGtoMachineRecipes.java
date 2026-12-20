@@ -102,7 +102,7 @@ public final class ECOGtoMachineRecipes {
                 .duration(200)
                 .EUt(120);
             case 1 -> builder // b02_black_tungsten_alloy_dust
-                .inputItems(ItemTags.create(new ResourceLocation("forge:dusts/tungsten")), 1)
+                .inputItems(ItemTags.create(NeoECOAE.id("compat/gt/tungsten_dusts")), 1)
                 .inputItems(ItemTags.create(new ResourceLocation("forge:dusts/aluminum_alloy")), 1)
                 .inputItems(ItemTags.create(new ResourceLocation("forge:dusts/fluix")), 2)
                 .outputItems(RecipeJson.item("neoecoae:black_tungsten_alloy_dust"), 1)

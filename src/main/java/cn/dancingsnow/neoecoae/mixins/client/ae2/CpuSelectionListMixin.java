@@ -3,12 +3,12 @@ package cn.dancingsnow.neoecoae.mixins.client.ae2;
 import appeng.client.Point;
 import appeng.client.gui.style.Blitter;
 import appeng.client.gui.widgets.CPUSelectionList;
-import appeng.client.gui.widgets.InfoBar;
 import appeng.core.localization.Tooltips;
 import appeng.menu.me.crafting.CraftingStatusMenu;
 import cn.dancingsnow.neoecoae.api.IOverlayTextureHolder;
 import cn.dancingsnow.neoecoae.api.me.menu.ECOCraftingCpuListEntry;
 import cn.dancingsnow.neoecoae.crafting.display.format.NEByteFormatter;
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
@@ -56,26 +56,20 @@ public class CpuSelectionListMixin {
         }
     }
 
-    @WrapOperation(
-        method = "drawBackgroundLayer",
-        at = @At(
-            value = "INVOKE",
-            target = "Lappeng/client/gui/widgets/InfoBar;add(Ljava/lang/String;IF)V",
-            ordinal = 1
-        )
+    @ModifyExpressionValue(
+            method = "drawBackgroundLayer",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lappeng/client/gui/widgets/CPUSelectionList;formatStorage(Lappeng/menu/me/crafting/CraftingStatusMenu$CraftingCpuListEntry;)Ljava/lang/String;"
+            ),
+            require = 1,
+            allow = 1
     )
-    private void wrapStorageAdd(
-        InfoBar instance,
-        String text,
-        int color,
-        float scale,
-        Operation<Void> original,
-        @Local(name = "cpu") CraftingStatusMenu.CraftingCpuListEntry cpu
+    private String neoecoae$formatStorage(
+            String text,
+            @Local(name = "cpu") CraftingStatusMenu.CraftingCpuListEntry cpu
     ) {
-        // AE2 15 passes text, color and scale to the storage row.
-        String storage = ECOCraftingCpuListEntry.isEcoCpu(cpu)
-            ? NEByteFormatter.formatCpuStorage(cpu.storage()) : text;
-        original.call(instance, storage, color, scale);
+        return ECOCraftingCpuListEntry.isEcoCpu(cpu) ? NEByteFormatter.formatCpuStorage(cpu.storage()) : text;
     }
 
     @WrapOperation(
@@ -93,30 +87,27 @@ public class CpuSelectionListMixin {
         return Component.literal(NEByteFormatter.format(storage)).withStyle(Tooltips.NUMBER_TEXT);
     }
 
-    @WrapOperation(
-        method = "drawBackgroundLayer",
-        at = @At(value = "INVOKE", target = "Lappeng/client/gui/widgets/InfoBar;add(Ljava/lang/String;IF)V", ordinal = 2)
+    // Older AE2 builds use InfoBar, newer builds draw the formatted number directly.
+    @ModifyExpressionValue(
+            method = "drawBackgroundLayer",
+            at = {
+                    @At(value = "INVOKE", target = "Ljava/lang/String;valueOf(I)Ljava/lang/String;"),
+                    @At(value = "INVOKE", target = "Lappeng/util/ReadableNumberConverter;format(JI)Ljava/lang/String;")
+            },
+            require = 1,
+            allow = 1
     )
-    private void wrapAdd(
-        InfoBar instance,
-        String text,
-        int color,
-        float scale,
-        Operation<Void> original,
-        @Local(name = "cpu") CraftingStatusMenu.CraftingCpuListEntry cpu
+    private String neoecoae$formatCoProcessors(
+            String text,
+            @Local(name = "cpu") CraftingStatusMenu.CraftingCpuListEntry cpu
     ) {
-        if (ECOCraftingCpuListEntry.isEcoCpu(cpu) && cpu.coProcessors() >= 1000) {
-            Tooltips.Amount amount = Tooltips.getAmount(cpu.coProcessors());
-            int index = amount.digit().indexOf('.');
-            String digit = index > 0 ? amount.digit().substring(0, index) : amount.digit();
-            original.call(
-                instance,
-                digit + amount.unit(),
-                color,
-                scale
-            );
-        } else {
-            original.call(instance, text, color, scale);
+        if (!ECOCraftingCpuListEntry.isEcoCpu(cpu) || cpu.coProcessors() < 1000) {
+            return text;
         }
+
+        Tooltips.Amount amount = Tooltips.getAmount(cpu.coProcessors());
+        int index = amount.digit().indexOf('.');
+        String digit = index > 0 ? amount.digit().substring(0, index) : amount.digit();
+        return digit + amount.unit();
     }
 }

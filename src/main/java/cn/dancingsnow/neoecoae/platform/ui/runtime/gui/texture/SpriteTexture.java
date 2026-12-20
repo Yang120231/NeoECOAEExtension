@@ -1,6 +1,16 @@
 package cn.dancingsnow.neoecoae.platform.ui.runtime.gui.texture;
 
+import cn.dancingsnow.neoecoae.NeoECOAE;
 import cn.dancingsnow.neoecoae.platform.ui.runtime.math.Size;
+import com.mojang.blaze3d.platform.NativeImage;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.util.HashMap;
+import java.util.Map;
+import javax.imageio.ImageIO;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraftforge.fml.ModList;
+import org.slf4j.LoggerFactory;
 import com.lowdragmc.lowdraglib.gui.texture.ResourceTexture;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
@@ -22,8 +32,57 @@ public class SpriteTexture implements IGuiTexture {
     protected WrapMode wrapMode = WrapMode.STRETCH;
     private ResourceLocation image;
     private float rotation, scale = 1, offsetX, offsetY;
-    private static final java.util.Map<ResourceLocation, int[]> DIMENSIONS = new java.util.HashMap<>();
-    public static void clearDimensionCache() { DIMENSIONS.clear(); }
+
+    private record Atlas(ResourceLocation texture, int width, int height) {}
+
+    private static final Map<ResourceLocation, Atlas> ATLASES = new HashMap<>();
+
+    @net.minecraftforge.api.distmarker.OnlyIn(net.minecraftforge.api.distmarker.Dist.CLIENT)
+    public static void clearDimensionCache() {
+        ATLASES.forEach((location, atlas) -> {
+            if (!location.equals(atlas.texture())) {
+                Minecraft.getInstance().getTextureManager().release(atlas.texture());
+            }
+        });
+        ATLASES.clear();
+    }
+
+    @net.minecraftforge.api.distmarker.OnlyIn(net.minecraftforge.api.distmarker.Dist.CLIENT)
+    private static Atlas loadAtlas(ResourceLocation location) {
+        var minecraft = Minecraft.getInstance();
+        try (var stream = minecraft.getResourceManager().open(location);
+                var input = ImageIO.createImageInputStream(stream)) {
+            var readers = ImageIO.getImageReaders(input);
+            if (!readers.hasNext()) {
+                throw new IOException("Unsupported image");
+            }
+
+            var reader = readers.next();
+            try {
+                reader.setInput(input);
+                return new Atlas(location, reader.getWidth(0), reader.getHeight(0));
+            } finally {
+                reader.dispose();
+            }
+        } catch (IOException failure) {
+            // A resource index can miss a bundled atlas. Supply both the pixels and the dimensions.
+            if (NeoECOAE.MOD_ID.equals(location.getNamespace())) {
+                var file = ModList.get().getModFileById(NeoECOAE.MOD_ID).getFile();
+                var path = file.findResource("assets", NeoECOAE.MOD_ID, location.getPath());
+                try (var stream = Files.newInputStream(path)) {
+                    var pixels = NativeImage.read(stream);
+                    var texture = minecraft.getTextureManager().register("neoecoae_atlas", new DynamicTexture(pixels));
+                    return new Atlas(texture, pixels.getWidth(), pixels.getHeight());
+                } catch (IOException bundledFailure) {
+                    failure.addSuppressed(bundledFailure);
+                }
+            }
+
+            LoggerFactory.getLogger(SpriteTexture.class).warn("Cannot read sprite atlas {}", location, failure);
+            return new Atlas(location, 0, 0);
+        }
+    }
+
     public static SpriteTexture of(ResourceLocation location) { return new SpriteTexture().setImageLocation(location); }
     public static SpriteTexture of(String location) { return of(new ResourceLocation(location)); }
     public SpriteTexture setImageLocation(ResourceLocation location) { image=location; return this; }
@@ -61,17 +120,12 @@ public class SpriteTexture implements IGuiTexture {
     @net.minecraftforge.api.distmarker.OnlyIn(net.minecraftforge.api.distmarker.Dist.CLIENT)
     protected void drawInternal(GuiGraphics graphics,float mouseX,float mouseY,float x,float y,float width,float height,float partialTicks) {
         if (image == null || width <= 0 || height <= 0) return;
-        int[] dimensions=DIMENSIONS.computeIfAbsent(image, location -> {
-            try(var stream=Minecraft.getInstance().getResourceManager().getResourceOrThrow(location).open();
-                var input=javax.imageio.ImageIO.createImageInputStream(stream)) {
-                var readers=javax.imageio.ImageIO.getImageReaders(input);
-                if(!readers.hasNext())throw new java.io.IOException("Unsupported image");
-                var reader=readers.next();
-                try { reader.setInput(input); return new int[]{reader.getWidth(0),reader.getHeight(0)}; }
-                finally { reader.dispose(); }
-            } catch(java.io.IOException ex) { throw new IllegalStateException("Cannot read sprite atlas "+location,ex); }
-        });
-        int atlasWidth=dimensions[0],atlasHeight=dimensions[1];
+        var atlas = ATLASES.computeIfAbsent(image, SpriteTexture::loadAtlas);
+        if (atlas.width() == 0 || atlas.height() == 0) {
+            return;
+        }
+        int atlasWidth = atlas.width();
+        int atlasHeight = atlas.height();
         float sw=spriteSize.width>0?spriteSize.width:atlasWidth;
         float sh=spriteSize.height>0?spriteSize.height:atlasHeight;
         RenderSystem.enableBlend();
@@ -87,7 +141,7 @@ public class SpriteTexture implements IGuiTexture {
                 float uw=us[col+1]-us[col],vh=vs[row+1]-vs[row];
                 float dw=xs[col+1]-xs[col],dh=ys[row+1]-ys[row];
                 if(uw<=0||vh<=0||dw<=0||dh<=0)continue;
-                var tex=new ResourceTexture(image,(spritePosition.x+us[col])/atlasWidth,
+                var tex=new ResourceTexture(atlas.texture(),(spritePosition.x+us[col])/atlasWidth,
                     (spritePosition.y+vs[row])/atlasHeight,uw/atlasWidth,vh/atlasHeight);
                 if(wrapMode==WrapMode.REPEAT&&(row==1||col==1)) {
                     float tw=col==1?uw:dw,th=row==1?vh:dh;
