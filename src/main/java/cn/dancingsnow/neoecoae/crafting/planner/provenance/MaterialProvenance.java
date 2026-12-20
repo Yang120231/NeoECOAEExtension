@@ -46,7 +46,9 @@ public final class MaterialProvenance {
 
     /** Commits one direct trial; neither it nor its siblings may be used afterwards. */
     public void commitTrial(MaterialProvenance trial) {
-        if (trial.parent != this) throw new IllegalArgumentException("Not a direct provenance trial");
+        if (trial.parent != this) {
+            throw new IllegalArgumentException("Not a direct provenance trial");
+        }
         demands.putAll(trial.demands);
         allocations.addAll(trial.allocations);
         allocated.putAll(trial.allocated);
@@ -74,7 +76,9 @@ public final class MaterialProvenance {
 
     private PlannerAmount allocatedAmount(UUID id) {
         PlannerAmount amount = allocated.get(id);
-        if (amount != null) return amount;
+        if (amount != null) {
+            return amount;
+        }
         return parent == null || demands.containsKey(id) ? PlannerAmount.ZERO : parent.allocatedAmount(id);
     }
 
@@ -329,7 +333,9 @@ public final class MaterialProvenance {
     }
 
     public void replaceWith(MaterialProvenance other) {
-        if (other == this) return;
+        if (other == this) {
+            return;
+        }
         requireCommittedLedger();
         other.requireCommittedLedger();
         suppliers.clear();
@@ -354,7 +360,9 @@ public final class MaterialProvenance {
     }
 
     private void requireCommittedLedger() {
-        if (parent != null) throw new IllegalStateException("Operation requires committed provenance");
+        if (parent != null) {
+            throw new IllegalStateException("Operation requires committed provenance");
+        }
     }
 
     private static void requirePositive(PlannerAmount amount) {

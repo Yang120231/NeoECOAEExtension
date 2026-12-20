@@ -42,7 +42,12 @@ public final class OptimisticSupplyModel {
             return units.divide(multiplier);
         }
     }
-    public record Recipe(IPatternDetails pattern, Map<AEKey, Integer> owners, List<InputGroup> inputs, Map<AEKey, PlannerAmount> outputs) {
+    public record Recipe(
+            IPatternDetails pattern,
+            Map<AEKey, Integer> owners,
+            List<InputGroup> inputs,
+            Map<AEKey, PlannerAmount> outputs
+    ) {
         public boolean allowed(Map<AEKey, Integer> choices, Set<AEKey> fixed) {
             for (var owner : owners.entrySet()) {
                 if (owner.getValue() < 0 || !fixed.contains(owner.getKey())
@@ -65,7 +70,11 @@ public final class OptimisticSupplyModel {
             Map<AEKey, List<Production>> producers, Map<AEKey, Set<AEKey>> dependents) {
         this.goal = network.goal(); this.keys = keys; this.emitted = network.emittable();
         this.variableKeys = new ObjectOpenHashSet<>();
-        network.fastProducers().forEach((key, choices) -> { if (choices.size() > 1) variableKeys.add(key); });
+        network.fastProducers().forEach((key, choices) -> {
+            if (choices.size() > 1) {
+                variableKeys.add(key);
+            }
+        });
         this.recipes = recipes; this.producers = producers; this.dependents = dependents;
     }
 
@@ -76,7 +85,9 @@ public final class OptimisticSupplyModel {
         List<Recipe> recipes = new ArrayList<>();
         Map<AEKey, List<Production>> producers = new Object2ObjectOpenHashMap<>(keys.size());
         Map<AEKey, Set<AEKey>> dependents = new Object2ObjectOpenHashMap<>(keys.size());
-        Map<CompiledPattern, Map<AEKey, Integer>> indexed = new Object2ObjectLinkedOpenHashMap<>(network.reachablePatternCount());
+        Map<CompiledPattern, Map<AEKey, Integer>> indexed = new Object2ObjectLinkedOpenHashMap<>(
+                network.reachablePatternCount()
+        );
         for (var entry : network.producers().entrySet()) {
             List<CompiledPattern> fast = network.fastProducersOf(entry.getKey());
             for (CompiledPattern pattern : entry.getValue()) {
@@ -111,8 +122,15 @@ public final class OptimisticSupplyModel {
                 boolean relaxed = !known || !input.fastSupported() || input.ignoresComponents()
                     || pattern.specialAnalysis().excludesFromCycleGraph(input) || input.reusable();
                 if (!relaxed && semantics.matchingMode() == PatternSemantics.MatchingMode.EXACT) {
-                    if (input.amountPerPattern().signum() > 0) inputs.add(new InputGroup(slot,
-                        List.of(new Alternative(input.key(), input.amountPerPattern())), PlannerAmount.ONE));
+                    if (input.amountPerPattern().signum() > 0) {
+                        inputs.add(
+                                new InputGroup(
+                                        slot,
+                                        List.of(new Alternative(input.key(), input.amountPerPattern())),
+                                        PlannerAmount.ONE
+                                )
+                        );
+                    }
                     continue;
                 }
                 List<Alternative> alternatives = new ArrayList<>();
@@ -142,15 +160,27 @@ public final class OptimisticSupplyModel {
                     if (semantics.matchingMode() == PatternSemantics.MatchingMode.SUBSTITUTION) return null;
                     relaxed = true;
                 }
-                if (!relaxed) inputs.add(new InputGroup(slot, List.copyOf(alternatives), PlannerAmount.of(multiplier)));
+                if (!relaxed) {
+                    inputs.add(new InputGroup(slot, List.copyOf(alternatives), PlannerAmount.of(multiplier)));
+                }
             }
-            if (!known) inputs.clear();
-            Recipe recipe = new Recipe(pattern.details(), Map.copyOf(indexedEntry.getValue()), List.copyOf(inputs), Map.copyOf(outputs));
+            if (!known) {
+                inputs.clear();
+            }
+            Recipe recipe = new Recipe(
+                    pattern.details(),
+                    Map.copyOf(indexedEntry.getValue()),
+                    List.copyOf(inputs),
+                    Map.copyOf(outputs)
+            );
             recipes.add(recipe);
             keys.addAll(outputs.keySet());
-            for (InputGroup input : inputs) for (Alternative alternative : input.alternatives()) {
-                keys.add(alternative.key());
-                dependents.computeIfAbsent(alternative.key(), ignored -> new ObjectLinkedOpenHashSet<>()).addAll(outputs.keySet());
+            for (InputGroup input : inputs) {
+                for (Alternative alternative : input.alternatives()) {
+                    keys.add(alternative.key());
+                    dependents.computeIfAbsent(alternative.key(), ignored -> new ObjectLinkedOpenHashSet<>())
+                            .addAll(outputs.keySet());
+                }
             }
             outputs.forEach((key, amount) -> producers.computeIfAbsent(key, ignored -> new ArrayList<>())
                 .add(new Production(recipe, amount)));

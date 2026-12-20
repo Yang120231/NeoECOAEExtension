@@ -22,10 +22,18 @@ public final class ECOBigOrderAdmission {
         return shortfall(required, stored, unbounded, simulate).isZero();
     }
 
-    public static PlannerAmount shortfall(PlannerAmount required, PlannerAmount stored, boolean unbounded,
-            LongUnaryOperator simulate) {
-        if (required.signum() <= 0) return PlannerAmount.ZERO;
-        if (!unbounded && stored.compareTo(required) < 0) return required.subtract(stored);
+    public static PlannerAmount shortfall(
+            PlannerAmount required,
+            PlannerAmount stored,
+            boolean unbounded,
+            LongUnaryOperator simulate
+    ) {
+        if (required.signum() <= 0) {
+            return PlannerAmount.ZERO;
+        }
+        if (!unbounded && stored.compareTo(required) < 0) {
+            return required.subtract(stored);
+        }
         long probe = required.longValueSaturated();
         return PlannerAmount.of(probe - Math.min(probe, Math.max(0L, simulate.applyAsLong(probe))));
     }

@@ -55,46 +55,72 @@ final class ECOCraftingProviderDispatcher {
     }
 
     private boolean smartDoublingEnabled() {
-        if (owner == null) return true;
+        if (owner == null) {
+            return true;
+        }
         var settings = cn.dancingsnow.neoecoae.api.me.network.ECOCraftingNetworkSettings.of(owner.cpu.getGrid());
         return settings == null || settings.neoecoae$isSmartDoublingEnabled();
     }
 
     void observeProcessingTarget(ExecutingCraftingJob job, IPatternDetails pattern, ICraftingProvider provider) {
-        if (owner != null) owner.getProcessingMonitor().considered(job.link.getCraftingID(), pattern, provider);
+        if (owner != null) {
+            owner.getProcessingMonitor().considered(job.link.getCraftingID(), pattern, provider);
+        }
     }
 
-    Result dispatchCandidate(ECOCraftingDispatchRequest request, List<ICraftingProvider> providers,
+    Result dispatchCandidate(
+            ECOCraftingDispatchRequest request,
+            List<ICraftingProvider> providers,
             IEnergyService energyService,
-            ECODispatchStallDiagnostics diagnostics, Consumer<ICraftingProvider> markProviderAttempt,
-            Runnable markNormalResume, ECOCraftingNormalPush normalPush) {
+            ECODispatchStallDiagnostics diagnostics,
+            Consumer<ICraftingProvider> markProviderAttempt,
+            Runnable markNormalResume,
+            ECOCraftingNormalPush normalPush
+    ) {
         boolean smartDoubling = smartDoublingEnabled();
         double singlePower = CraftingCpuHelper.calculatePatternPower(request.inputs());
 
         for (var provider : providers) {
             boolean blocking = ECOExternalProviderBlocking.isEnabled(provider);
             if (!blocking && request.job().exactOrder) {
-                var exact = fastPath.tryExactDispatch(request, provider, singlePower, energyService, markProviderAttempt);
-                if (exact != null) return Result.accepted(
-                    cn.dancingsnow.neoecoae.crafting.adapter.ae2.ECOExactCraftingPlan.bounded(exact), true);
-                if (request.job().suspended) return Result.none();
+                var exact = fastPath.tryExactDispatch(
+                        request, provider,
+                        singlePower, energyService,
+                        markProviderAttempt
+                );
+                if (exact != null) {
+                    return Result.accepted(
+                            cn.dancingsnow.neoecoae.crafting.adapter.ae2.ECOExactCraftingPlan.bounded(exact), true
+                    );
+                }
+                if (request.job().suspended) {
+                    return Result.none();
+                }
             }
-            boolean scaledProvider = !blocking && smartDoubling && processing.supportsScaledDispatchCached(request, provider);
+            boolean scaledProvider = !blocking
+                    && smartDoubling
+                    && processing.supportsScaledDispatchCached(request, provider);
             if (scaledProvider) {
                 if (processing.isScaledAttemptBudgetExhausted(request.pattern())) {
                     // Exhausted submissions pause this pattern until the next tick; the provider did not fail.
                     diagnostics.budget();
                     continue;
                 }
-                if (processing.isScaledFallbackDeferred(request, provider)) continue;
+                if (processing.isScaledFallbackDeferred(request, provider)) {
+                    continue;
+                }
                 if (!processing.isScaledDispatchDeferred(request, provider)) {
                     var scaledProcessingResult = processing.tryScaledDispatch(
                             request, provider, singlePower, energyService, markProviderAttempt, normalPush);
                     if (scaledProcessingResult != null) {
                         return Result.accepted(scaledProcessingResult.acceptedCrafts(), true);
                     }
-                    if (request.job().suspended) return Result.none();
-                    if (processing.isScaledFallbackDeferred(request, provider)) continue;
+                    if (request.job().suspended) {
+                        return Result.none();
+                    }
+                    if (processing.isScaledFallbackDeferred(request, provider)) {
+                        continue;
+                    }
                 }
                 // A scaled adapter is an optimization boundary.  Its eligibility can be
                 // valid while the live target rejects the current offer (stale target,
@@ -108,11 +134,15 @@ final class ECOCraftingProviderDispatcher {
             if (fastResult != null) {
                 return Result.accepted(fastResult.acceptedCrafts(), true);
             }
-            if (request.job().suspended) return Result.none();
+            if (request.job().suspended) {
+                return Result.none();
+            }
 
             var parallelResult = blocking ? null : tryDispatchOrdinaryBatch(
-                    request, provider, singlePower, energyService, diagnostics,
-                    markProviderAttempt, markNormalResume);
+                    request, provider,
+                    singlePower, energyService,
+                    diagnostics, markProviderAttempt, markNormalResume
+            );
             if (parallelResult != null) {
                 return parallelResult;
             }
@@ -121,11 +151,15 @@ final class ECOCraftingProviderDispatcher {
             // the same provider still receives the normal one-copy fallback.
             if (cn.dancingsnow.neoecoae.compat.gto.ECOGtoProcessingDispatch.isBuffer(provider)
                     && cn.dancingsnow.neoecoae.compat.gto.ECOGtoProcessingDispatch.maxOperations(
-                        provider, request.pattern(), request.inputs(), 1) == 0) continue;
+                        provider, request.pattern(), request.inputs(), 1) == 0) {
+                continue;
+            }
 
             var plan = ECOBatchDispatchPlanning.plan(request, provider, 1, 1, singlePower,
                     energyService, ECOBatchMode.SINGLE);
-            if (plan == null) continue;
+            if (plan == null) {
+                continue;
+            }
             if (scaledProvider && !processing.claimFallbackAttempt(request.pattern())) {
                 diagnostics.budget();
                 continue;
@@ -138,7 +172,9 @@ final class ECOCraftingProviderDispatcher {
                             markProviderAttempt.accept(provider);
                             diagnostics.probe();
                             markNormalResume.run();
-                            if (diagnostics.isActive()) clearProviderDiagnostics(provider);
+                            if (diagnostics.isActive()) {
+                                clearProviderDiagnostics(provider);
+                            }
                             var single = new ECOCraftingDispatchRequest(request.job(), request.candidate(),
                                     batch.identity().originalPattern(), batch.inputCounters(), batch.outputCounter(),
                                     batch.remainderCounter(), batch.craftCount(), request.inventory(), request.level());
@@ -157,8 +193,11 @@ final class ECOCraftingProviderDispatcher {
                 continue;
             }
             try {
-                accounting.apply(request, ECOCraftingDispatchResult.single(request.outputs(), request.remainders()),
-                        () -> {}, provider);
+                accounting.apply(
+                        request, ECOCraftingDispatchResult.single(request.outputs(), request.remainders()),
+                        () -> {},
+                        provider
+                );
             } catch (RuntimeException failure) {
                 request.job().failPermanently("POST_ACCEPT_ORDINARY_ACCOUNTING_FAILURE");
                 throw failure;
@@ -196,7 +235,9 @@ final class ECOCraftingProviderDispatcher {
         }
         var plan = ECOBatchDispatchPlanning.plan(request, provider, providerCapacity, Long.MAX_VALUE,
                 singlePower, energyService, ECOBatchMode.LINEAR);
-        if (plan == null) return null;
+        if (plan == null) {
+            return null;
+        }
         ECOBatchAdmission admission;
         try {
             admission = ECOBatchExecutor.execute(plan, request.inputs(), request.outputs(), request.remainders(),

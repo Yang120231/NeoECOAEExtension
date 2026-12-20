@@ -19,7 +19,11 @@ public final class PlannerCounter implements Iterable<Map.Entry<AEKey, PlannerAm
     /** A fresh table only: no previous unbounded flags to clear. Keep the original variant iteration order. */
     public PlannerCounter(AEKey[] keys, PlannerAmount[] amounts, java.util.Set<AEKey> unboundedKeys, int capacity) {
         values = new Object2ObjectLinkedOpenHashMap<>(capacity);
-        for (int i = 0; i < keys.length; i++) if (!amounts[i].isZero()) values.put(keys[i], amounts[i]);
+        for (int i = 0; i < keys.length; i++) {
+            if (!amounts[i].isZero()) {
+                values.put(keys[i], amounts[i]);
+            }
+        }
         unboundedKeys.forEach(this::setUnbounded);
     }
 
@@ -28,9 +32,13 @@ public final class PlannerCounter implements Iterable<Map.Entry<AEKey, PlannerAm
         unbounded.add(key);
     }
 
-    public boolean isUnbounded(AEKey key) { return unbounded.contains(key); }
+    public boolean isUnbounded(AEKey key) {
+        return unbounded.contains(key);
+    }
 
-    public java.util.Set<AEKey> unboundedKeys() { return unbounded; }
+    public java.util.Set<AEKey> unboundedKeys() {
+        return unbounded;
+    }
 
     public PlannerAmount available(AEKey key, PlannerAmount requested) {
         return isUnbounded(key) ? requested : requested.min(get(key));
@@ -41,7 +49,9 @@ public final class PlannerCounter implements Iterable<Map.Entry<AEKey, PlannerAm
     }
 
     public void set(AEKey key, PlannerAmount amount) {
-        if (amount.signum() < 0) throw new IllegalArgumentException("negative planner counter amount");
+        if (amount.signum() < 0) {
+            throw new IllegalArgumentException("negative planner counter amount");
+        }
         unbounded.remove(key);
         if (amount.isZero()) values.remove(key);
         else values.put(key, amount);
@@ -56,8 +66,12 @@ public final class PlannerCounter implements Iterable<Map.Entry<AEKey, PlannerAm
     }
 
     public void remove(AEKey key, PlannerAmount amount) {
-        if (amount.signum() < 0) throw new IllegalArgumentException("negative removal");
-        if (isUnbounded(key)) return;
+        if (amount.signum() < 0) {
+            throw new IllegalArgumentException("negative removal");
+        }
+        if (isUnbounded(key)) {
+            return;
+        }
         PlannerAmount current = get(key);
         if (current.compareTo(amount) < 0) throw new IllegalArgumentException("counter underflow");
         set(key, current.subtract(amount));

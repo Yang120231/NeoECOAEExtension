@@ -45,7 +45,9 @@ public final class SolveWorkspace {
     Map<AEKey, Integer> candidateChoice() { return candidateChoice; }
 
     void enableExpansionCache() {
-        if (expansions == null) expansions = new IdentityHashMap<>();
+        if (expansions == null) {
+            expansions = new IdentityHashMap<>();
+        }
     }
 
     void prepareCheckpoint(AEKey changedKey, boolean retryPossible) {
@@ -55,13 +57,19 @@ public final class SolveWorkspace {
         }
     }
 
-    boolean needsCheckpointTarget() { return !checkpointConsidered; }
+    boolean needsCheckpointTarget() {
+        return !checkpointConsidered;
+    }
 
-    boolean checkpointRetryPossible() { return checkpointRetryPossible; }
+    boolean checkpointRetryPossible() {
+        return checkpointRetryPossible;
+    }
 
     AEKey takeCheckpointTarget() {
         AEKey target = checkpointBefore;
-        if (target != null) checkpointConsidered = true;
+        if (target != null) {
+            checkpointConsidered = true;
+        }
         checkpointBefore = null;
         return target;
     }
@@ -84,9 +92,17 @@ public final class SolveWorkspace {
         final long inputExpansions;
         final Map<AEKey, PlannerAmount> reusableStock;
 
-        RetryCheckpoint(SolveState state, List<AEKey> polled, BitSet expanded,
-                Map<AEKey, CompiledPattern> selected, Set<AEKey> unsettled, int routeSize,
-                long materialVisits, long inputExpansions, SpecialPatternResolver resolver) {
+        RetryCheckpoint(
+                SolveState state,
+                List<AEKey> polled,
+                BitSet expanded,
+                Map<AEKey, CompiledPattern> selected,
+                Set<AEKey> unsettled,
+                int routeSize,
+                long materialVisits,
+                long inputExpansions,
+                SpecialPatternResolver resolver
+        ) {
             this.state = state.copy();
             this.polled = List.copyOf(polled);
             this.expanded = expanded;
@@ -101,28 +117,40 @@ public final class SolveWorkspace {
 
     /** Only pure recipe arithmetic is retained; inventory, credit and provenance are never cached. */
     Expansion cachedExpansion(CompiledPattern pattern, PlannerAmount times, AcyclicSolveMetrics metrics) {
-        if (expansions == null) return null;
+        if (expansions == null) {
+            return null;
+        }
         Expansion previous = expansions.get(pattern);
         if (previous != null && previous.times.equals(times)) {
-            if (metrics != null) metrics.expansionCacheHits++;
+            if (metrics != null) {
+                metrics.expansionCacheHits++;
+            }
             return previous;
         }
         if (metrics != null) {
             metrics.expansionCacheMisses++;
-            if (previous != null) metrics.expansionInvalidations++;
+            if (previous != null) {
+                metrics.expansionInvalidations++;
+            }
         }
         long size = 1L + pattern.inputs().size() + pattern.outputs().size();
         if (previous == null && size > MAX_CACHED_AMOUNTS - cachedAmounts) {
-            if (metrics != null) metrics.expansionCacheBypasses++;
+            if (metrics != null) {
+                metrics.expansionCacheBypasses++;
+            }
             return null;
         }
         PlannerAmount[] inputs = new PlannerAmount[pattern.inputs().size()];
         for (int slot = 0; slot < inputs.length; slot++) {
             CompiledInput input = pattern.inputs().get(slot);
-            if (!pattern.specialAnalysis().excludesFromCycleGraph(input)) inputs[slot] = inputAmount(input, times);
+            if (!pattern.specialAnalysis().excludesFromCycleGraph(input)) {
+                inputs[slot] = inputAmount(input, times);
+            }
         }
         Expansion expansion = new Expansion(times, Collections.unmodifiableMap(outputAmounts(pattern, times)), inputs);
-        if (previous == null) cachedAmounts += (int) size;
+        if (previous == null) {
+            cachedAmounts += (int) size;
+        }
         expansions.put(pattern, expansion);
         return expansion;
     }
@@ -155,7 +183,11 @@ public final class SolveWorkspace {
             this.inputs = inputs;
         }
 
-        Map<AEKey, PlannerAmount> outputs() { return outputs; }
-        PlannerAmount inputAmount(int slot) { return inputs[slot]; }
+        Map<AEKey, PlannerAmount> outputs() {
+            return outputs;
+        }
+        PlannerAmount inputAmount(int slot) {
+            return inputs[slot];
+        }
     }
 }

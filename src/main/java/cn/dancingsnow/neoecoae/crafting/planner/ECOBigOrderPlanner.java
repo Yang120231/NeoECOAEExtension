@@ -45,7 +45,9 @@ public final class ECOBigOrderPlanner {
             } else {
                 capacity = false;
             }
-            if (candidate == 1) return new Answer(last, capacity, false);
+            if (candidate == 1) {
+                return new Answer(last, capacity, false);
+            }
             // A wide plan can be dozens of halvings above the CPU's range. Use its byte
             // magnitude only to choose the next probe. Batch rounding, stock and seeds
             // make scaling the plan itself unsafe. Leave room to retry smaller quantities.

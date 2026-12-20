@@ -109,10 +109,13 @@ public class LargeIntegratedWorkingStationPatternProviderScreen
             heading = Component.empty();
         } else if (font.width(heading) > titleWidth) {
             var clipped = Component.empty();
-            font.substrByWidth(heading, titleWidth - font.width("…")).visit((style, text) -> {
-                clipped.append(Component.literal(text).withStyle(style));
-                return java.util.Optional.empty();
-            }, net.minecraft.network.chat.Style.EMPTY);
+            font.substrByWidth(heading, titleWidth - font.width("…")).visit(
+                    (style, text) -> {
+                        clipped.append(Component.literal(text).withStyle(style));
+                        return java.util.Optional.empty();
+                    },
+                    net.minecraft.network.chat.Style.EMPTY
+            );
             heading = clipped.append("…");
         }
         setTextContent(TEXT_ID_DIALOG_TITLE, heading);

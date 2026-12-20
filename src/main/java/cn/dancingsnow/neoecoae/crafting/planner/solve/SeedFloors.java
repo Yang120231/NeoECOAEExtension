@@ -75,7 +75,9 @@ public final class SeedFloors {
 
     /** Additional components are disjoint from the keys already held in this reservation. */
     public SeedFloors withAdditional(SeedFloors additional) {
-        if (additional.floors.isEmpty() && additional.undetermined.isEmpty()) return this;
+        if (additional.floors.isEmpty() && additional.undetermined.isEmpty()) {
+            return this;
+        }
         var combined = new ArrayList<>(floors);
         combined.addAll(additional.floors);
         var unknown = new ArrayList<>(undetermined);
@@ -83,15 +85,23 @@ public final class SeedFloors {
         return new SeedFloors(combined, unknown);
     }
 
-    public List<Floor> floors() { return floors; }
+    public List<Floor> floors() {
+        return floors;
+    }
 
-    public List<Set<AEKey>> undetermined() { return undetermined; }
+    public List<Set<AEKey>> undetermined() {
+        return undetermined;
+    }
 
-    public boolean isEmpty() { return floors.isEmpty(); }
+    public boolean isEmpty() {
+        return floors.isEmpty();
+    }
 
     /** Floors whose kept member belongs to this planned cycle component. */
     public List<Floor> within(CycleComponent component) {
-        if (floors.isEmpty()) return List.of();
+        if (floors.isEmpty()) {
+            return List.of();
+        }
         List<Floor> result = new ArrayList<>();
         for (Floor floor : floors) if (component.members().contains(floor.key())) result.add(floor);
         return result;
@@ -142,10 +152,17 @@ public final class SeedFloors {
         return sb.append('}').toString();
     }
 
-    public static SeedFloors compute(CompiledNetwork network, List<CycleComponent> components,
-            PlannerInventorySnapshot snapshot, CycleSolver solver, ECOCancellation cancellation)
+    public static SeedFloors compute(
+            CompiledNetwork network,
+            List<CycleComponent> components,
+            PlannerInventorySnapshot snapshot,
+            CycleSolver solver,
+            ECOCancellation cancellation
+    )
             throws InterruptedException {
-        if (components.isEmpty()) return NONE;
+        if (components.isEmpty()) {
+            return NONE;
+        }
         snapshot.requireValidStock();
         List<Floor> floors = new ArrayList<>();
         List<Set<AEKey>> undetermined = new ArrayList<>();
@@ -179,16 +196,21 @@ public final class SeedFloors {
             boolean unknown = false;
             for (AEKey member : component.members()) {
                 // AE2 crafts the requested amount anew, so a cycle never consumes the goal's own stored copies.
-                if (member.equals(network.goal())) continue;
+                if (member.equals(network.goal())) {
+                    continue;
+                }
                 PlannerAmount held = snapshot.amountOf(member);
-                if (held.signum() <= 0) continue;
+                if (held.signum() <= 0) {
+                    continue;
+                }
                 PlannerAmount seed = profile.minimum(member, network, component, solver, cancellation);
                 if (seed.equals(BUDGET)) unknown = true;
                 if (seed.signum() <= 0) continue;
                 Floor candidate = new Floor(member, seed, held.min(seed), Set.copyOf(members));
                 // Keep the form the stock can restart most often: compare held/minimum without division.
                 if (best == null || held.multiply(best.minimum()).compareTo(
-                        snapshot.amountOf(best.key()).multiply(seed)) > 0) {
+                        snapshot.amountOf(best.key()).multiply(seed)
+                ) > 0) {
                     best = candidate;
                 }
             }
@@ -265,11 +287,18 @@ public final class SeedFloors {
 
         public Profile(boolean seeded) { this.seeded = seeded; }
 
-        public boolean seeded() { return seeded; }
+        public boolean seeded() {
+            return seeded;
+        }
 
         /** Startup stock of {@code member} that the solver's lap needs to gain one more copy from that member alone. */
-        public PlannerAmount minimum(AEKey member, CompiledNetwork network, CycleComponent component, CycleSolver solver,
-                ECOCancellation cancellation) throws InterruptedException {
+        public PlannerAmount minimum(
+                AEKey member,
+                CompiledNetwork network,
+                CycleComponent component,
+                CycleSolver solver,
+                ECOCancellation cancellation
+        ) throws InterruptedException {
             PlannerAmount known = minimums.get(member);
             if (known != null) return known;
             CycleSolveResult probe;

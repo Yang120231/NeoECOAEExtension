@@ -21,10 +21,14 @@ public abstract class CraftAmountMenuMixin extends AEBaseMenu {
 
     @Inject(method = "setWhatToCraft(Lappeng/api/stacks/AEKey;J)V", at = @At("TAIL"))
     private void neoecoae$warmStructure(AEKey goal, long initialAmount, CallbackInfo ci) {
-        if (!isServerSide()) return;
+        if (!isServerSide()) {
+            return;
+        }
         var host = getActionHost();
         var node = host == null ? null : host.getActionableNode();
-        if (node == null || !node.isActive()) return;
+        if (node == null || !node.isActive()) {
+            return;
+        }
         var service = node.getGrid().getCraftingService();
         if (service instanceof ECOCraftingNetworkSettings settings && settings.neoecoae$isFastPlannerEnabled()
                 && settings.neoecoae$hasComputationHost(getActionSource())) {

@@ -62,7 +62,11 @@ public final class SolveState {
 
     public SolveState(KeyCounter inventory) {
         this(new PlannerCounter());
-        for (var entry : inventory) if (entry.getLongValue() > 0) stored.add(entry.getKey(), entry.getLongValue());
+        for (var entry : inventory) {
+            if (entry.getLongValue() > 0) {
+                stored.add(entry.getKey(), entry.getLongValue());
+            }
+        }
     }
 
     public SolveState(PlannerInventorySnapshot inventory) {
@@ -115,8 +119,12 @@ public final class SolveState {
     public Set<CompiledPattern> selectedProducers(AEKey key) {
         CompiledPattern primary = selected.get(key);
         var ordered = orderedProducers.get(key);
-        if (ordered == null) return primary == null ? Set.of() : Set.of(primary);
-        if (primary == null || ordered.contains(primary)) return ordered;
+        if (ordered == null) {
+            return primary == null ? Set.of() : Set.of(primary);
+        }
+        if (primary == null || ordered.contains(primary)) {
+            return ordered;
+        }
         Set<CompiledPattern> result = new LinkedHashSet<>(ordered);
         result.add(primary);
         return result;
@@ -131,7 +139,9 @@ public final class SolveState {
         uncommittedPreviewBytes = uncommittedPreviewBytes.add(amount);
     }
 
-    public PlannerAmount craftedAmount(AEKey key) { return crafted.get(key); }
+    public PlannerAmount craftedAmount(AEKey key) {
+        return crafted.get(key);
+    }
 
     public void creditCrafted(AEKey key, IPatternDetails pattern, PlannerAmount amount) {
         crafted.add(key, amount);
@@ -185,8 +195,12 @@ public final class SolveState {
 
     public record ExecutionAmountIssue(AEKey key, IPatternDetails producer, PlannerAmount amount, String stage) {}
 
-    private static void addBatchOutputIssue(List<ExecutionAmountIssue> issues, IPatternDetails pattern,
-            AEKey key, PlannerAmount amount) {
+    private static void addBatchOutputIssue(
+            List<ExecutionAmountIssue> issues,
+            IPatternDetails pattern,
+            AEKey key,
+            PlannerAmount amount
+    ) {
         if (!amount.fitsLong()) {
             issues.add(new ExecutionAmountIssue(key, pattern, amount, "pattern batch output"));
         }
@@ -231,32 +245,54 @@ public final class SolveState {
     }
 
     /** Commits external DAG work and its cycle as one copy-and-replace transaction. */
-    public boolean applyCycleTransaction(int componentId, Map<AEKey, Long> requiredOutputs, CycleSolveResult cycle,
+    public boolean applyCycleTransaction(
+            int componentId,
+            Map<AEKey, Long> requiredOutputs,
+            CycleSolveResult cycle,
             Map<AEKey, Long> ownedCycleReservations,
-            Map<AEKey, Long> plannedCycleInputs, Map<AEKey, Long> additionalCycleReservations, KeyCounter inventory,
-            KeyCounter directExternalReservations, List<SolveState> externalStates) {
+            Map<AEKey, Long> plannedCycleInputs,
+            Map<AEKey, Long> additionalCycleReservations,
+            KeyCounter inventory,
+            KeyCounter directExternalReservations,
+            List<SolveState> externalStates
+    ) {
         return applyExactCycleTransaction(componentId, plannerAmounts(requiredOutputs), cycle,
             plannerAmounts(ownedCycleReservations), plannerAmounts(plannedCycleInputs),
             plannerAmounts(additionalCycleReservations), PlannerInventorySnapshot.of(inventory, stored.unboundedKeys()),
             PlannerInventorySnapshot.of(directExternalReservations).amounts(), externalStates);
     }
 
-    public boolean applyExactCycleTransaction(int componentId, Map<AEKey, PlannerAmount> requiredOutputs, CycleSolveResult cycle,
-            Map<AEKey, PlannerAmount> ownedCycleReservations, Map<AEKey, PlannerAmount> plannedCycleInputs,
-            Map<AEKey, PlannerAmount> additionalCycleReservations, PlannerInventorySnapshot inventory,
-            Map<AEKey, PlannerAmount> directExternalReservations, List<SolveState> externalStates) {
+    public boolean applyExactCycleTransaction(
+            int componentId,
+            Map<AEKey, PlannerAmount> requiredOutputs,
+            CycleSolveResult cycle,
+            Map<AEKey, PlannerAmount> ownedCycleReservations,
+            Map<AEKey, PlannerAmount> plannedCycleInputs,
+            Map<AEKey, PlannerAmount> additionalCycleReservations,
+            PlannerInventorySnapshot inventory,
+            Map<AEKey, PlannerAmount> directExternalReservations,
+            List<SolveState> externalStates
+    ) {
         if (cycle == null || cycle.status() != cn.dancingsnow.neoecoae.crafting.planner.cycle.CycleSolveStatus.SUCCESS
-                || !cycle.exactSeedShortfall().isEmpty()) return false;
+                || !cycle.exactSeedShortfall().isEmpty()) {
+            return false;
+        }
         SolveState candidate = copy();
         try {
             for (var entry : cycle.exactRequiredSeed().entrySet()) {
-                if (entry.getValue().signum() < 0) return false;
+                if (entry.getValue().signum() < 0) {
+                    return false;
+                }
                 PlannerAmount availableSeed = ownedCycleReservations.getOrDefault(entry.getKey(), PlannerAmount.ZERO)
                     .add(plannedCycleInputs.getOrDefault(entry.getKey(), PlannerAmount.ZERO));
-                if (availableSeed.compareTo(entry.getValue()) < 0) return false;
+                if (availableSeed.compareTo(entry.getValue()) < 0) {
+                    return false;
+                }
             }
             for (var entry : additionalCycleReservations.entrySet()) {
-                if (entry.getValue().signum() < 0) return false;
+                if (entry.getValue().signum() < 0) {
+                    return false;
+                }
                 candidate.used.add(entry.getKey(), entry.getValue());
                 candidate.reserveBoundary(componentId, entry.getKey(), entry.getValue());
             }
@@ -264,9 +300,13 @@ public final class SolveState {
                 candidate.used.add(entry.getKey(), entry.getValue());
                 candidate.reserveBoundary(componentId, entry.getKey(), entry.getValue());
             }
-            for (SolveState external : externalStates) candidate.mergeExternal(external, componentId);
+            for (SolveState external : externalStates) {
+                candidate.mergeExternal(external, componentId);
+            }
             for (var entry : cycle.exactPatternTimes().entrySet()) {
-                if (entry.getValue().signum() < 0) return false;
+                if (entry.getValue().signum() < 0) {
+                    return false;
+                }
                 candidate.patternTimes.merge(entry.getKey(), entry.getValue(), PlannerAmount::add);
             }
             for (AEKey key : requiredOutputs.keySet()) {
@@ -319,7 +359,10 @@ public final class SolveState {
         copy.missing.replaceFrom(missing);
         copy.demand.putAll(demand); copy.patternTimes.putAll(patternTimes); copy.demandProducers.putAll(demandProducers);
         copy.stockedWorkingInputs.putAll(stockedWorkingInputs);
-        pendingWorkingInputs.forEach((pattern, amounts) -> copy.pendingWorkingInputs.put(pattern, new HashMap<>(amounts)));
+        pendingWorkingInputs.forEach((pattern, amounts) -> copy.pendingWorkingInputs.put(
+                pattern,
+                new HashMap<>(amounts)
+        ));
         copy.selected.putAll(selected);
         orderedProducers.forEach((key, patterns) -> copy.orderedProducers.put(key, new LinkedHashSet<>(patterns)));
         copy.orderedProducerShortage = orderedProducerShortage;

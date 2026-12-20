@@ -15,8 +15,12 @@ public final class ECOPlanTrace {
 
     private @Nullable QuantityBoundTrace quantityBound;
 
-    public @Nullable QuantityBoundTrace quantityBound() { return quantityBound; }
-    public void setQuantityBound(QuantityBoundTrace bound) { quantityBound = bound; }
+    public @Nullable QuantityBoundTrace quantityBound() {
+        return quantityBound;
+    }
+    public void setQuantityBound(QuantityBoundTrace bound) {
+        quantityBound = bound;
+    }
 
     /** Published previews must not share the lists still being annotated by route search. */
     public ECOPlanTrace copy() {

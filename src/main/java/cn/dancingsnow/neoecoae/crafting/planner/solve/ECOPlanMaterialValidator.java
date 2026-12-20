@@ -30,8 +30,13 @@ public final class ECOPlanMaterialValidator {
      * plan's reserved initial items, emitted items, and physical pattern outputs. This check intentionally uses the
      * raw AE2 pattern contract, with the same explicit processing item-ID overrides retained by the CPU job.
      */
-    public static @Nullable Issue firstDeficit(SolveState state, AEKey finalGoal, long finalAmount,
-            @Nullable CompiledNetwork network, boolean liteCrafting) {
+    public static @Nullable Issue firstDeficit(
+            SolveState state,
+            AEKey finalGoal,
+            long finalAmount,
+            @Nullable CompiledNetwork network,
+            boolean liteCrafting
+    ) {
         if (state == null || finalGoal == null || finalAmount <= 0L) {
             return new Issue(null, PlannerAmount.ZERO, PlannerAmount.ZERO, "INVALID_PLAN_ARGUMENT");
         }
@@ -98,9 +103,13 @@ public final class ECOPlanMaterialValidator {
                         }
                     }
                     AEKey remaining = liteCrafting ? null : input.getRemainingKey(primary.what());
-                    if (sameItemStateTransition(primary.what(), remaining)) continue;
+                    if (sameItemStateTransition(primary.what(), remaining)) {
+                        continue;
+                    }
                     if (liteCrafting && compiled != null && compiled.get(slot).reusable()) {
-                        if (simultaneous == null) simultaneous = new LinkedHashMap<>();
+                        if (simultaneous == null) {
+                            simultaneous = new LinkedHashMap<>();
+                        }
                         simultaneous.merge(primary.what(), inputAmount, PlannerAmount::add);
                         continue;
                     }
@@ -169,7 +178,9 @@ public final class ECOPlanMaterialValidator {
 
     private static Map<IPatternDetails, CompiledPattern> compiledPatterns(@Nullable CompiledNetwork network) {
         Map<IPatternDetails, CompiledPattern> result = new IdentityHashMap<>();
-        if (network == null) return result;
+        if (network == null) {
+            return result;
+        }
         network.materialAlternatives().values().forEach(patterns -> patterns.forEach(pattern ->
             result.put(pattern.details(), pattern)));
         network.producers().values().forEach(patterns -> patterns.forEach(pattern ->
@@ -200,10 +211,16 @@ public final class ECOPlanMaterialValidator {
         PlannerAmount remaining = requested;
         PlannerAmount consumed = PlannerAmount.ZERO;
         for (var entry : new ArrayList<>(supply.entrySet())) {
-            if (remaining.isZero()) break;
-            if (!(entry.getKey() instanceof AEItemKey candidate) || candidate.getItem() != wanted.getItem()) continue;
+            if (remaining.isZero()) {
+                break;
+            }
+            if (!(entry.getKey() instanceof AEItemKey candidate) || candidate.getItem() != wanted.getItem()) {
+                continue;
+            }
             if (demand != null && !cn.dancingsnow.neoecoae.crafting.ECOProcessingComponentMatching
-                    .isValid(demand.pattern(), demand.input(), key, entry.getKey(), null)) continue;
+                    .isValid(demand.pattern(), demand.input(), key, entry.getKey(), null)) {
+                continue;
+            }
             PlannerAmount taken = remaining.min(entry.getValue());
             remove(supply, entry.getKey(), taken);
             consumed = consumed.add(taken);
@@ -220,7 +237,9 @@ public final class ECOPlanMaterialValidator {
     }
 
     static boolean sameItemStateTransition(AEKey source, AEKey returned) {
-        if (!(source instanceof AEItemKey sourceItem) || !(returned instanceof AEItemKey returnedItem)) return false;
+        if (!(source instanceof AEItemKey sourceItem) || !(returned instanceof AEItemKey returnedItem)) {
+            return false;
+        }
         ItemStack left = sourceItem.toStack(1);
         ItemStack right = returnedItem.toStack(1);
         return !left.isEmpty() && !right.isEmpty() && ItemStack.isSameItem(left, right);

@@ -2,6 +2,7 @@ package cn.dancingsnow.neoecoae.mixins.ae2.menu;
 
 import appeng.api.config.Actionable;
 import appeng.api.networking.crafting.CalculationStrategy;
+import appeng.api.networking.crafting.CraftingSubmitErrorCode;
 import appeng.api.networking.crafting.ICraftingCPU;
 import appeng.api.networking.crafting.ICraftingPlan;
 import appeng.api.networking.crafting.ICraftingRequester;
@@ -333,7 +334,10 @@ public class CraftConfirmMenuMixin implements ECOCraftConfirmMenuMode, CraftConf
     @Unique @GuiSync(12022) private String neoecoae$supplyShortfall = "";
     @Unique private ECOPlanningResult neoecoae$supplyRetryPlan;
 
-    @Override public String neoecoae$getSupplyShortfall() { return neoecoae$supplyShortfall; }
+    @Override
+    public String neoecoae$getSupplyShortfall() {
+        return neoecoae$supplyShortfall;
+    }
 
     @Inject(method = "clearError", at = @At("HEAD"))
     private void neoecoae$clearSupplyShortfall(CallbackInfo ci) {
@@ -392,17 +396,26 @@ public class CraftConfirmMenuMixin implements ECOCraftConfirmMenuMode, CraftConf
                 // Validate the full order; the exact ledger owns deferred inputs beyond long.
                 var stored = inventory.amountOf(key);
                 var missing = cn.dancingsnow.neoecoae.api.me.bigorder.ECOBigOrderAdmission.shortfall(
-                    required, stored, inventory.isUnbounded(key), amount ->
-                        grid.getStorageService().getInventory().extract(key, amount,
-                            Actionable.SIMULATE, getActionSrc()));
+                        required, stored, inventory.isUnbounded(key),
+                        amount ->
+                            grid.getStorageService().getInventory().extract(
+                                    key, amount,
+                                    Actionable.SIMULATE, getActionSrc()
+                            )
+                );
                 if (missing.signum() > 0) {
-                    NEOECOAE_LOGGER.warn("[big-order-submit] Inventory check failed: container={}, key={}, required={}, stored={}, shortfall={}, unbounded={}",
-                        menu.containerId, key, required, stored, missing, inventory.isUnbounded(key));
+                    NEOECOAE_LOGGER.warn(
+                            "[big-order-submit] Inventory check failed: container={}, key={}, required={}, stored={}, shortfall={}, unbounded={}",
+                            menu.containerId, key, required, stored, missing, inventory.isUnbounded(key)
+                    );
                     neoecoae$supplyRetryPlan = exact;
                     neoecoae$supplyShortfall = missing.toString();
-                    neoecoae$rejectBigOrder("MISSING_INGREDIENT",
-                        appeng.crafting.execution.CraftingSubmitResult.missingIngredient(
-                            new appeng.api.stacks.GenericStack(key, missing.longValueSaturated())));
+                    neoecoae$rejectBigOrder(
+                            "MISSING_INGREDIENT",
+                            appeng.crafting.execution.CraftingSubmitResult.missingIngredient(
+                                    new appeng.api.stacks.GenericStack(key, missing.longValueSaturated())
+                            )
+                    );
                     return;
                 }
             }
@@ -440,7 +453,8 @@ public class CraftConfirmMenuMixin implements ECOCraftConfirmMenuMode, CraftConf
             neoecoae$confirmedPlanningResult = null;
             menu.getHost().returnToMainMenu(menu.getPlayer(), menu);
         } else {
-            if (!forced && submitted.errorCode() == appeng.api.networking.crafting.CraftingSubmitErrorCode.MISSING_INGREDIENT
+            if (!forced
+                    && submitted.errorCode() == CraftingSubmitErrorCode.MISSING_INGREDIENT
                     && submitted.errorDetail() instanceof appeng.api.stacks.GenericStack missing) {
                 neoecoae$supplyRetryPlan = exact;
                 neoecoae$supplyShortfall = Long.toString(missing.amount());

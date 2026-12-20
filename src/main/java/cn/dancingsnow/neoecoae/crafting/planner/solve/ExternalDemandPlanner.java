@@ -390,9 +390,12 @@ final class ExternalDemandPlanner {
             .filter(pattern -> !forbiddenPatterns.contains(pattern.details())).toList()));
         int patterns = producers.values().stream().mapToInt(List::size).sum();
         int edges = producers.values().stream().flatMap(List::stream).mapToInt(p -> p.inputs().size()).sum();
-        return new CompiledNetwork(goal, producers,
-            network.emittable().stream().filter(material -> !forbiddenMembers.contains(material))
-                .collect(java.util.stream.Collectors.toSet()), patterns, edges, Map.of(), false, network.materialRoute(), Map.of());
+        return new CompiledNetwork(
+                goal, producers,
+                network.emittable().stream().filter(material -> !forbiddenMembers.contains(material))
+                    .collect(java.util.stream.Collectors.toSet()),
+                patterns, edges, Map.of(), false, network.materialRoute(), Map.of()
+        );
     }
 
     private static Outcome failure(CycleExternalDemandStatus status, Map<AEKey, PlannerAmount> missing, String diagnostic) {
