@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "gtceu:iron_dust",
+      "required": false
+    },
+    "#forge:dusts/iron"
+  ]
+}

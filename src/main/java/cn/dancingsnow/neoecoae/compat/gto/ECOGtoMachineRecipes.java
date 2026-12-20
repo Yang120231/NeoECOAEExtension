@@ -95,7 +95,7 @@ public final class ECOGtoMachineRecipes {
     public static void configure(GTRecipeBuilder builder, int index) {
         switch (index) {
             case 0 -> builder // b01_aluminum_alloy_dust
-                .inputItems(ItemTags.create(new ResourceLocation("forge:dusts/iron")), 1)
+                .inputItems(ItemTags.create(NeoECOAE.id("compat/gt/iron_dusts")), 1)
                 .inputItems(ItemTags.create(new ResourceLocation("neoecoae:compat/gt/aluminium_dusts")), 1)
                 .inputItems(ItemTags.create(new ResourceLocation("forge:dusts/certus_quartz")), 2)
                 .outputItems(RecipeJson.item("neoecoae:aluminum_alloy_dust"), 1)
