@@ -32,7 +32,10 @@ import appeng.api.stacks.AEKey;
 import appeng.api.stacks.GenericStack;
 import appeng.api.stacks.KeyCounter;
 import appeng.api.storage.MEStorage;
+import appeng.capabilities.Capabilities;
 import appeng.me.cluster.IAEMultiBlock;
+import appeng.me.storage.CompositeStorage;
+import appeng.me.storage.ExternalStorageFacade;
 import appeng.util.inv.AppEngInternalInventory;
 import cn.dancingsnow.neoecoae.all.NEBlocks;
 import cn.dancingsnow.neoecoae.all.NEMultiBlocks;
@@ -84,6 +87,9 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraftforge.common.capabilities.Capability;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.common.util.LazyOptional;
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.energy.IEnergyStorage;
 import net.minecraftforge.fluids.capability.IFluidHandler;
@@ -197,9 +203,19 @@ public class ECOLargeIntegratedWorkingStationBlockEntity
     }
 
     @Override
-    public <T>net.minecraftforge.common.util.LazyOptional<T> getCapability(net.minecraftforge.common.capabilities.Capability<T> capability,Direction side){
-        if(formed&&capability==net.minecraftforge.common.capabilities.ForgeCapabilities.ENERGY)return net.minecraftforge.common.util.LazyOptional.empty();
-        return super.getCapability(capability,side);
+    public <T> LazyOptional<T> getCapability(Capability<T> capability, @Nullable Direction side) {
+        if (formed && capability == ForgeCapabilities.ENERGY) {
+            return LazyOptional.empty();
+        }
+
+        if (capability == Capabilities.STORAGE) {
+            // GTO AE2 prefers this view over Forge handlers. The inherited view only exposes items.
+            return super.getCapability(Capabilities.STORAGE, side)
+                    .lazyMap(items -> new CompositeStorage(items, ExternalStorageFacade.of(getFluidCombined())))
+                    .cast();
+        }
+
+        return super.getCapability(capability, side);
     }
 
     @Override
@@ -795,15 +811,43 @@ public class ECOLargeIntegratedWorkingStationBlockEntity
         setPauseReason(PauseReason.INPUT_RETURN_BLOCKED, OutputBlockedReason.INPUT_RETURN);
     }
 
+    @Override
     public IFluidHandler getFluidCombined() {
         return new IFluidHandler() {
-            public int getTanks() { return 2; }
-            public FluidStack getFluidInTank(int tank) { return tank == 0 ? getInputTank().getFluid() : getOutputTank().getFluid(); }
-            public int getTankCapacity(int tank) { return tank == 0 ? getInputTank().getCapacity() : getOutputTank().getCapacity(); }
-            public boolean isFluidValid(int tank, FluidStack stack) { return tank == 0 ? getInputTank().isFluidValid(stack) : getOutputTank().isFluidValid(stack); }
-            public int fill(FluidStack stack, FluidAction action) { return getInputTank().fill(stack, action); }
-            public FluidStack drain(FluidStack stack, FluidAction action) { return getOutputTank().drain(stack, action); }
-            public FluidStack drain(int amount, FluidAction action) { return getOutputTank().drain(amount, action); }
+            @Override
+            public int getTanks() {
+                return 2;
+            }
+
+            @Override
+            public FluidStack getFluidInTank(int tank) {
+                return tank == 0 ? getInputTank().getFluid() : getOutputTank().getFluid();
+            }
+
+            @Override
+            public int getTankCapacity(int tank) {
+                return tank == 0 ? getInputTank().getCapacity() : getOutputTank().getCapacity();
+            }
+
+            @Override
+            public boolean isFluidValid(int tank, FluidStack stack) {
+                return tank == 0 ? getInputTank().isFluidValid(stack) : getOutputTank().isFluidValid(stack);
+            }
+
+            @Override
+            public int fill(FluidStack stack, FluidAction action) {
+                return getInputTank().fill(stack, action);
+            }
+
+            @Override
+            public FluidStack drain(FluidStack stack, FluidAction action) {
+                return getOutputTank().drain(stack, action);
+            }
+
+            @Override
+            public FluidStack drain(int amount, FluidAction action) {
+                return getOutputTank().drain(amount, action);
+            }
         };
     }
 
