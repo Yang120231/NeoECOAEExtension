@@ -107,14 +107,20 @@ public final class CraftingNetworkCompiler {
                     boolean componentInsensitiveOutput = !key.equals(goal) && ignoresComponents(key, ignoredItemIds);
                     for (IPatternDetails details : craftingFor(service, key, componentInsensitiveOutput)) {
                         cancellation.checkpoint();
-                        if (!compiled.isEmpty() && !producesAsPrimary(details, key, componentInsensitiveOutput)) continue;
-                        if (!yields(details, key, componentInsensitiveOutput)) continue;
+                        if (!compiled.isEmpty() && !producesAsPrimary(details, key, componentInsensitiveOutput)) {
+                            continue;
+                        }
+                        if (!yields(details, key, componentInsensitiveOutput)) {
+                            continue;
+                        }
                         CompiledPattern pattern = compileLitePattern(nextPatternId++, details, key,
                             componentInsensitiveOutput, ignoredItemIds);
                         if (compiled.isEmpty()) {
                             compiled.add(pattern);
                             edgeCount += enqueue(pattern, queued, work);
-                            if (!cyclePlanningEnabled || producesAsPrimary(details, key, componentInsensitiveOutput)) break;
+                            if (!cyclePlanningEnabled || producesAsPrimary(details, key, componentInsensitiveOutput)) {
+                                break;
+                            }
                         } else if (pattern.fastSupported()) {
                             if (optionalInputs) {
                                 compiled.add(0, pattern);
@@ -125,8 +131,11 @@ public final class CraftingNetworkCompiler {
                             break;
                         }
                     }
-                    if (optionalInputs) materialAlternatives.put(key, compiled);
-                    else producers.put(key, compiled);
+                    if (optionalInputs) {
+                        materialAlternatives.put(key, compiled);
+                    } else {
+                        producers.put(key, compiled);
+                    }
                     continue;
                 }
                 Set<PatternDefinition> definitions = new HashSet<>();
@@ -165,7 +174,9 @@ public final class CraftingNetworkCompiler {
                 }
                 producers.put(key, compiled);
             }
-            if (optionalInputs) break;
+            if (optionalInputs) {
+                break;
+            }
             // Vanilla AE2 does not list a key that every pattern makes only as a byproduct (electrolysis oxygen,
             // for example), so the loop above found no plannable producer for it. Running such a pattern for that
             // key is still valid: give the key byproduct views of the compiled patterns that yield it. Their inputs
@@ -222,14 +233,20 @@ public final class CraftingNetworkCompiler {
                     cancellation.checkpoint();
                     edgeCount += enqueue(views.get(0), queued, work);
                 }
-                if (work.isEmpty()) break;
+                if (work.isEmpty()) {
+                    break;
+                }
                 optionalInputs = true;
                 continue;
             }
-            if (work.isEmpty() || nextPatternId == before) break;
+            if (work.isEmpty() || nextPatternId == before) {
+                break;
+            }
         }
-        return new CompiledNetwork(goal, producers, emittable, nextPatternId, edgeCount,
-            Map.of(), false, false, materialAlternatives);
+        return new CompiledNetwork(
+                goal, producers, emittable, nextPatternId, edgeCount,
+                Map.of(), false, false, materialAlternatives
+        );
     }
 
     /** Queues every key the pattern can depend on and returns the number of dependency edges it adds. */

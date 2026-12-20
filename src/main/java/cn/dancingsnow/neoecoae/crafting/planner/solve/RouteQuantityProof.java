@@ -25,22 +25,34 @@ public final class RouteQuantityProof {
 
     private RouteQuantityProof() {}
 
-    public static @Nullable PlannerAmount insufficientOutput(CompiledNetwork network, PlannerInventorySnapshot inventory,
-            long requested, ECOCancellation cancellation) throws InterruptedException {
+    public static @Nullable PlannerAmount insufficientOutput(
+            CompiledNetwork network,
+            PlannerInventorySnapshot inventory,
+            long requested,
+            ECOCancellation cancellation
+    ) throws InterruptedException {
         Prepared prepared = prepare(network, inventory, cancellation);
         return prepared == null ? null : prepared.insufficientOutput(requested, Map.of(), Set.of(), cancellation);
     }
 
-    public static @Nullable Prepared prepare(CompiledNetwork network, PlannerInventorySnapshot inventory,
-            ECOCancellation cancellation) throws InterruptedException {
+    public static @Nullable Prepared prepare(
+            CompiledNetwork network,
+            PlannerInventorySnapshot inventory,
+            ECOCancellation cancellation
+    ) throws InterruptedException {
         OptimisticSupplyModel model = OptimisticSupplyModel.compile(network, cancellation);
-        if (model == null) return null;
+        if (model == null) {
+            return null;
+        }
         cancellation.checkpoint();
         return new Prepared(model, inventory);
     }
 
-    public static @Nullable Prepared prepareBounded(CompiledNetwork network, PlannerInventorySnapshot inventory,
-            ECOCancellation cancellation) throws InterruptedException {
+    public static @Nullable Prepared prepareBounded(
+            CompiledNetwork network,
+            PlannerInventorySnapshot inventory,
+            ECOCancellation cancellation
+    ) throws InterruptedException {
         try {
             return prepare(network, inventory, allowance(cancellation, 200_000L, 50_000_000L));
         } catch (ECOPlanningBudget.Exhausted unknown) {
@@ -51,13 +63,20 @@ public final class RouteQuantityProof {
     public record Assessment(Prepared supply, @Nullable PlannerAmount insufficientOutput) {}
 
     /** Share one allowance across compilation and propagation before a dense cycle solve. */
-    public static @Nullable Assessment beforeCycles(CompiledNetwork network, PlannerInventorySnapshot owned,
-            long requested, ECOPlanningBudget parent, boolean captureProof) throws InterruptedException {
+    public static @Nullable Assessment beforeCycles(
+            CompiledNetwork network,
+            PlannerInventorySnapshot owned,
+            long requested,
+            ECOPlanningBudget parent,
+            boolean captureProof
+    ) throws InterruptedException {
         var budget = parent.slice(400_000L, 500_000_000L);
         try {
             Prepared prepared = prepare(network, owned, budget);
-            return prepared == null ? null : new Assessment(prepared,
-                prepared.propagate(requested, Map.of(), Set.of(), budget, captureProof));
+            return prepared == null ? null : new Assessment(
+                    prepared,
+                    prepared.propagate(requested, Map.of(), Set.of(), budget, captureProof)
+            );
         } catch (ECOPlanningBudget.Exhausted unknown) {
             parent.checkpoint();
             return null;
@@ -83,14 +102,18 @@ public final class RouteQuantityProof {
         private String explanation = "";
         private @Nullable QuantityBoundTrace evidence;
 
-        public @Nullable QuantityBoundTrace evidence() { return evidence; }
+        public @Nullable QuantityBoundTrace evidence() {
+            return evidence;
+        }
 
         public String metrics() {
             return "proofCalls=" + calls + " proofCacheHits=" + cacheHits + " proofLimited=" + limited
                 + " proofCheckpoints=" + checkpoints + " branchProofMs=" + proofNanos / 1_000_000.0D;
         }
 
-        public String explanation() { return explanation; }
+        public String explanation() {
+            return explanation;
+        }
 
         private Prepared(OptimisticSupplyModel model, PlannerInventorySnapshot inventory) {
             this.model = model;
@@ -101,28 +124,45 @@ public final class RouteQuantityProof {
             return inventory.amountOf(key).max(PlannerAmount.ZERO);
         }
 
-        public boolean rejectsBranch(long requested, Map<AEKey, Integer> choices, Set<AEKey> fixed,
-                ECOCancellation cancellation) throws InterruptedException {
+        public boolean rejectsBranch(
+                long requested,
+                Map<AEKey, Integer> choices,
+                Set<AEKey> fixed,
+                ECOCancellation cancellation
+        ) throws InterruptedException {
             cancellation.checkpoint();
             var signature = new Object2IntOpenHashMap<AEKey>(Math.min(model.variableKeys.size(), fixed.size()));
             for (AEKey key : model.variableKeys) {
-                if (fixed.contains(key)) signature.put(key, choices.getOrDefault(key, 0).intValue());
+                if (fixed.contains(key)) {
+                    signature.put(key, choices.getOrDefault(key, 0).intValue());
+                }
             }
             Branch branch = new Branch(requested, signature);
             Boolean cached = branchProofs.get(branch);
             if (cached != null) { cacheHits++; return cached; }
             boolean rejected = insufficientOutput(requested, choices, fixed, cancellation) != null;
-            if (branchProofs.size() < MAX_BRANCH_PROOFS) branchProofs.put(new Branch(requested, Map.copyOf(signature)), rejected);
+            if (branchProofs.size() < MAX_BRANCH_PROOFS) {
+                branchProofs.put(new Branch(requested, Map.copyOf(signature)), rejected);
+            }
             return rejected;
         }
 
-        public @Nullable PlannerAmount insufficientOutput(long requested, Map<AEKey, Integer> choices, Set<AEKey> fixed,
-                ECOCancellation cancellation) throws InterruptedException {
+        public @Nullable PlannerAmount insufficientOutput(
+                long requested,
+                Map<AEKey, Integer> choices,
+                Set<AEKey> fixed,
+                ECOCancellation cancellation
+        ) throws InterruptedException {
             return insufficientOutput(requested, choices, fixed, cancellation, false);
         }
 
-        public @Nullable PlannerAmount insufficientOutput(long requested, Map<AEKey, Integer> choices, Set<AEKey> fixed,
-                ECOCancellation cancellation, boolean captureProof) throws InterruptedException {
+        public @Nullable PlannerAmount insufficientOutput(
+                long requested,
+                Map<AEKey, Integer> choices,
+                Set<AEKey> fixed,
+                ECOCancellation cancellation,
+                boolean captureProof
+        ) throws InterruptedException {
             boolean global = fixed.isEmpty();
             evidence = null;
             ECOPlanningBudget budget = allowance(cancellation, global ? 200_000L : 25_000L,
@@ -140,14 +180,26 @@ public final class RouteQuantityProof {
             }
         }
 
-        private record Limit(PlannerAmount firings, OptimisticSupplyModel.Production production,
-                             OptimisticSupplyModel.InputGroup input) {}
+        private record Limit(
+                PlannerAmount firings,
+                OptimisticSupplyModel.Production production,
+                OptimisticSupplyModel.InputGroup input
+        ) {}
 
-        private @Nullable PlannerAmount propagate(long requested, Map<AEKey, Integer> choices, Set<AEKey> fixed,
-                ECOCancellation cancellation, boolean captureProof) throws InterruptedException {
-            if (requested <= 0) return null;
+        private @Nullable PlannerAmount propagate(
+                long requested,
+                Map<AEKey, Integer> choices,
+                Set<AEKey> fixed,
+                ECOCancellation cancellation,
+                boolean captureProof
+        ) throws InterruptedException {
+            if (requested <= 0) {
+                return null;
+            }
             Map<AEKey, PlannerAmount> finite = new Object2ObjectOpenHashMap<>(model.keys.size());
-            Map<AEKey, List<Limit>> reasons = fixed.isEmpty() ? new Object2ObjectOpenHashMap<>(model.keys.size()) : null;
+            Map<AEKey, List<Limit>> reasons = fixed.isEmpty()
+                    ? new Object2ObjectOpenHashMap<>(model.keys.size())
+                    : null;
             Map<AEKey, QuantityBoundTrace.Node> versions = captureProof ? new Object2ObjectOpenHashMap<>() : null;
             ArrayDeque<AEKey> queue = new ArrayDeque<>(model.keys);
             Set<AEKey> queued = new ObjectOpenHashSet<>(model.keys);
@@ -157,7 +209,9 @@ public final class RouteQuantityProof {
                 cancellation.checkpoint();
                 AEKey key = queue.removeFirst();
                 queued.remove(key);
-                if (model.emitted.contains(key) || inventory.isUnbounded(key)) continue;
+                if (model.emitted.contains(key) || inventory.isUnbounded(key)) {
+                    continue;
+                }
                 PlannerAmount bound = positiveStock(key);
                 List<Limit> limits = reasons == null ? null : new ArrayList<>();
                 boolean infinite = false;
@@ -175,23 +229,32 @@ public final class RouteQuantityProof {
                         }
                         if (firings != null && firings.signum() == 0) break;
                     }
-                    if (firings == null) infinite = true;
-                    else {
+                    if (firings == null) {
+                        infinite = true;
+                    } else {
                         bound = bound.add(firings.multiply(production.amount()));
-                        if (limits != null) limits.add(new Limit(firings, production, limitingInput));
+                        if (limits != null) {
+                            limits.add(new Limit(firings, production, limitingInput));
+                        }
                     }
                 }
                 if (infinite) continue;
                 PlannerAmount previous = finite.get(key);
                 if (previous != null && previous.compareTo(bound) <= 0) continue;
                 finite.put(key, bound);
-                if (reasons != null) reasons.put(key, limits);
+                if (reasons != null) {
+                    reasons.put(key, limits);
+                }
                 if (versions != null) {
                     versions.put(key, recordBound(revisions, key, bound, limits, versions));
                 }
                 if (key.equals(model.goal) && bound.compareTo(target) < 0) {
-                    if (versions != null) evidence = new QuantityBoundTrace(requested, versions.get(key));
-                    if (reasons != null) explanation = explain(finite, reasons);
+                    if (versions != null) {
+                        evidence = new QuantityBoundTrace(requested, versions.get(key));
+                    }
+                    if (reasons != null) {
+                        explanation = explain(finite, reasons);
+                    }
                     return bound;
                 }
                 for (AEKey dependent : model.dependents.getOrDefault(key, Set.of())) {
@@ -202,8 +265,13 @@ public final class RouteQuantityProof {
         }
 
         /** Freeze just the finite input revisions that established this bound (before updating the key itself). */
-        private QuantityBoundTrace.Node recordBound(int revision, AEKey key, PlannerAmount bound, List<Limit> limits,
-                Map<AEKey, QuantityBoundTrace.Node> versions) {
+        private QuantityBoundTrace.Node recordBound(
+                int revision,
+                AEKey key,
+                PlannerAmount bound,
+                List<Limit> limits,
+                Map<AEKey, QuantityBoundTrace.Node> versions
+        ) {
             var routes = new ArrayList<QuantityBoundTrace.Route>(limits.size());
             for (Limit limit : limits) {
                 var input = limit.input();
@@ -211,8 +279,12 @@ public final class RouteQuantityProof {
                 for (var alt : input.alternatives()) {
                     alternatives.add(new QuantityBoundTrace.Input(versions.get(alt.key()), alt.units()));
                 }
-                routes.add(new QuantityBoundTrace.Route(limit.production().recipe().pattern(), limit.production().amount(),
-                    limit.firings(), input.slot(), input.multiplier(), alternatives));
+                routes.add(
+                        new QuantityBoundTrace.Route(
+                                limit.production().recipe().pattern(), limit.production().amount(),
+                                limit.firings(), input.slot(), input.multiplier(), alternatives
+                        )
+                );
             }
             return new QuantityBoundTrace.Node(revision, key, positiveStock(key), bound, routes);
         }
@@ -229,7 +301,8 @@ public final class RouteQuantityProof {
                 text.append(key).append(" <= ").append(finite.get(key))
                     .append(" stock=").append(positiveStock(key));
                 for (Limit limit : reasons.getOrDefault(key, List.of())) {
-                    text.append(" + firings<=").append(limit.firings()).append(" * ").append(limit.production().amount())
+                    text.append(" + firings<=").append(limit.firings()).append(" * ")
+                            .append(limit.production().amount())
                         .append(" limitedBy=").append(limit.input().alternatives())
                         .append(" multiplier=").append(limit.input().multiplier());
                     for (var input : limit.input().alternatives()) if (!visited.contains(input.key())) pending.add(input.key());

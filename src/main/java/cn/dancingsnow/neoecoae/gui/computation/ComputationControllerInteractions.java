@@ -103,10 +103,16 @@ final class ComputationControllerInteractions {
         parallel.setDisplay(false);
         button.addChild(parallel);
         button.setOnServerClick(event -> config.toggleSmartDoubling().run());
-        button.addEventListener(UIEvents.HOVER_TOOLTIPS, event -> {
-            var card = smartDoublingCard(Boolean.TRUE.equals(synced.getValue()), Math.max(1, parallel.getValue()));
-            event.hoverTooltips = CraftingListCard.hover(card.build());
-        });
+        button.addEventListener(
+                UIEvents.HOVER_TOOLTIPS,
+                event -> {
+                    var card = smartDoublingCard(
+                            Boolean.TRUE.equals(synced.getValue()),
+                            Math.max(1, parallel.getValue())
+                    );
+                    event.hoverTooltips = CraftingListCard.hover(card.build());
+                }
+        );
         return button;
     }
 
@@ -116,9 +122,11 @@ final class ComputationControllerInteractions {
             .header(CraftingListCard.Glyph.BOLT, Component.translatable("gui.neoecoae.crafting.smart_doubling"),
                 Component.translatable("gui.neoecoae.computation.ui.switch." + (enabled ? "on" : "off")),
                 enabled ? CraftingTooltipCard.OK : CraftingTooltipCard.MUTED)
-            .row(null, CraftingTooltipCard.MUTED, Component.translatable(key + "limit"),
-                Component.translatable(key + "limit_value", CraftingTooltipCard.group(parallelism)),
-                CraftingTooltipCard.PRIMARY)
+            .row(
+                    null, CraftingTooltipCard.MUTED, Component.translatable(key + "limit"),
+                    Component.translatable(key + "limit_value", CraftingTooltipCard.group(parallelism)),
+                    CraftingTooltipCard.PRIMARY
+            )
             .hint(null, Component.translatable(key + "limit_note"))
             .divider()
             .banner(CraftingListCard.Glyph.WARNING, Component.translatable(key + "blocking"),

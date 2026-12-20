@@ -95,20 +95,30 @@ public final class ECOEmiPlugin implements EmiPlugin {
         // EMI lays itself out from Screen.width/height, which this screen keeps in logical units.
         registry.addScreenBoundsProvider(RetainedUIGuiContainer.class, screen -> new Bounds(
             screen.getGuiLeft(), screen.getGuiTop(), screen.getXSize(), screen.getYSize()));
-        registry.addScreenBoundsProvider(ECOCraftingGraphScreen.class,
-            screen -> new Bounds(0, 0, screen.width, screen.height));
-        registry.addStackProvider(ECOCraftConfirmScreen.class,
-            (screen, x, y) -> interaction(screen.getECOStackAt(x, y)));
-        registry.addStackProvider(ECOCraftingGraphScreen.class,
-            (screen, x, y) -> interaction(screen.getECOStackAt(x, y)));
+        registry.addScreenBoundsProvider(
+                ECOCraftingGraphScreen.class,
+                screen -> new Bounds(0, 0, screen.width, screen.height)
+        );
+        registry.addStackProvider(
+                ECOCraftConfirmScreen.class,
+                (screen, x, y) -> interaction(screen.getECOStackAt(x, y))
+        );
+        registry.addStackProvider(
+                ECOCraftingGraphScreen.class,
+                (screen, x, y) -> interaction(screen.getECOStackAt(x, y))
+        );
         registry.addScreenBoundsProvider(ECOCraftConfirmScreen.class, screen -> new Bounds(
             screen.getGuiLeft(), screen.getGuiTop(), screen.getXSize(), screen.getYSize()));
     }
 
     private static EmiStackInteraction interaction(AEKey key) {
-        if (key == null) return EmiStackInteraction.EMPTY;
+        if (key == null) {
+            return EmiStackInteraction.EMPTY;
+        }
         var stack = EmiStackHelper.toEmiStack(new GenericStack(key, 1));
-        return stack == null || stack.isEmpty() ? EmiStackInteraction.EMPTY : new EmiStackInteraction(stack, null, false);
+        return stack == null || stack.isEmpty()
+                ? EmiStackInteraction.EMPTY
+                : new EmiStackInteraction(stack, null, false);
     }
 
     public static boolean openLargeWorkstationRecipe(ResourceLocation source, int key, int scanCode) {

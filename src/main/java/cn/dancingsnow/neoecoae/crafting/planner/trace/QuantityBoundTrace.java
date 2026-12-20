@@ -13,11 +13,21 @@ public record QuantityBoundTrace(long requested, Node goal) {
     // An input refers to the revision actually used, not to the latest bound for its key. Even for cyclic
     // recipes this is a DAG: every edge points to an earlier revision of the propagation.
     public record Node(int revision, AEKey key, PlannerAmount stock, PlannerAmount upper, List<Route> routes) {
-        public Node { routes = List.copyOf(routes); }
+        public Node {
+            routes = List.copyOf(routes);
+        }
     }
-    public record Route(IPatternDetails pattern, PlannerAmount outputPerFiring, PlannerAmount firingsUpper,
-                        int slot, PlannerAmount multiplier, List<Input> alternatives) {
-        public Route { alternatives = List.copyOf(alternatives); }
+    public record Route(
+            IPatternDetails pattern,
+            PlannerAmount outputPerFiring,
+            PlannerAmount firingsUpper,
+            int slot,
+            PlannerAmount multiplier,
+            List<Input> alternatives
+    ) {
+        public Route {
+            alternatives = List.copyOf(alternatives);
+        }
     }
     public record Input(Node supply, PlannerAmount units) {}
 
@@ -31,8 +41,12 @@ public record QuantityBoundTrace(long requested, Node goal) {
         while (!pending.isEmpty()) {
             Node node = pending.removeFirst();
             nodes.add(node);
-            for (Route route : node.routes()) for (Input input : route.alternatives()) {
-                if (seen.add(input.supply().revision())) pending.addLast(input.supply());
+            for (Route route : node.routes()) {
+                for (Input input : route.alternatives()) {
+                    if (seen.add(input.supply().revision())) {
+                        pending.addLast(input.supply());
+                    }
+                }
             }
         }
         return nodes;

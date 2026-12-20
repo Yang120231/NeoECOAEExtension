@@ -83,8 +83,10 @@ public final class ECOCraftErrorScreen extends AESubScreen<CraftConfirmMenu, ECO
                     if (mode != null && !mode.neoecoae$getSupplyShortfall().isEmpty()) {
                         supplyShortfall = new BigInteger(mode.neoecoae$getSupplyShortfall());
                     }
-                    missingIngredientSlot = new ClientDisplaySlot(supplyShortfall != null && supplyShortfall.bitLength() > 63
-                        ? new GenericStack(missing.what(), 1) : missing);
+                    missingIngredientSlot = new ClientDisplaySlot(
+                            supplyShortfall != null && supplyShortfall.bitLength() > 63
+                                ? new GenericStack(missing.what(), 1) : missing
+                    );
                     addClientSideSlot(missingIngredientSlot, SlotSemantics.MISSING_INGREDIENT);
                 }
 
@@ -100,18 +102,27 @@ public final class ECOCraftErrorScreen extends AESubScreen<CraftConfirmMenu, ECO
             menu.replan();
         });
         if (!busy) {
-            retry = widgets.addButton("retry", GuiText.CraftErrorRetry.text(), () -> {
-                returnToParent();
-                parent.retrySubmission();
-            });
+            retry = widgets.addButton(
+                    "retry", GuiText.CraftErrorRetry.text(),
+                    () -> {
+                        returnToParent();
+                        parent.retrySubmission();
+                    }
+            );
             if (supplyShortfall != null) {
                 long revision = mode.neoecoae$getDisplayedPlanRevision();
-                force = Button.builder(Component.translatable("gui.neoecoae.craft_error.force_order"), button -> {
-                    button.active = false;
-                    returnToParent();
-                    ECONetwork.sendToServer(new ECOBigOrderStartC2SPacket(menu.containerId, true, revision, true));
-                }).size(50, 20).tooltip(Tooltip.create(Component.translatable(
-                    "gui.neoecoae.craft_error.supply_hint"))).build();
+                force = Button.builder(
+                        Component.translatable("gui.neoecoae.craft_error.force_order"),
+                        button -> {
+                            button.active = false;
+                            returnToParent();
+                            ECONetwork.sendToServer(
+                                    new ECOBigOrderStartC2SPacket(menu.containerId, true, revision, true)
+                            );
+                        }
+                ).size(50, 20).tooltip(
+                        Tooltip.create(Component.translatable("gui.neoecoae.craft_error.supply_hint"))
+                ).build();
             }
         }
         widgets.addButton("cancel", GuiText.Cancel.text(), () -> {
@@ -140,10 +151,17 @@ public final class ECOCraftErrorScreen extends AESubScreen<CraftConfirmMenu, ECO
             List<Component> lines = new ArrayList<>(AEKeyRendering.getTooltip(missingIngredient.what()));
             lines.add(Component.empty());
             if (supplyShortfall != null) {
-                lines.add(Component.translatable("gui.neoecoae.craft_error.supply_gap",
-                    BigNumberFormatter.formatTooltipAmount(supplyShortfall,
-                        missingIngredient.what().getAmountPerUnit(), true)).withStyle(ChatFormatting.RED));
-                lines.add(Component.translatable("gui.neoecoae.craft_error.supply_hint").withStyle(ChatFormatting.YELLOW));
+                lines.add(
+                        Component.translatable(
+                                "gui.neoecoae.craft_error.supply_gap",
+                                BigNumberFormatter.formatTooltipAmount(
+                                        supplyShortfall,
+                                        missingIngredient.what().getAmountPerUnit(), true
+                                )
+                        ).withStyle(ChatFormatting.RED)
+                );
+                lines.add(Component.translatable("gui.neoecoae.craft_error.supply_hint")
+                        .withStyle(ChatFormatting.YELLOW));
                 drawTooltipWithHeader(graphics, mouseX, mouseY, lines);
                 return;
             }

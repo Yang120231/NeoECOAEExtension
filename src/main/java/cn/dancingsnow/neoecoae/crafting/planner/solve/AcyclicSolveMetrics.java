@@ -48,27 +48,33 @@ public final class AcyclicSolveMetrics {
     public String status = "INTERRUPTED";
 
     public void finish() {
-        ECOPlanningStageLogger.statistics("acyclic_retries", startedNanos,
-            "status=" + status + " attempts=" + attempts + " switches=" + candidateSwitches
-                + " universeBuilds=" + universeBuilds + " universeMs=" + universeNanos / 1_000_000.0D
-                + " graphBuilds=" + activeGraphBuilds + " graphMs=" + activeGraphNanos / 1_000_000.0D
-                + " prunedGraphBuilds=" + prunedGraphBuilds + " prunedGraphMs=" + prunedGraphNanos / 1_000_000.0D
-                + " sccPasses=" + sccPasses + " sccMs=" + sccNanos / 1_000_000.0D
-                + " condensationBuilds=" + condensationBuilds + " condensationMs=" + condensationNanos / 1_000_000.0D
-                + " runOnce=" + runOnceCalls + " runOnceMs=" + runOnceNanos / 1_000_000.0D
-                + " incrementalRestores=" + incrementalRestores + " incrementalFallbacks=" + incrementalFallbacks
-                + " checkpointCopies=" + checkpointCopies + " checkpointMs=" + checkpointNanos / 1_000_000.0D
-                + " checkpointBoundary=" + checkpointBoundary + " checkpointDecision=" + checkpointDecision
-                + " checkpointPrefixSteps=" + checkpointPrefixSteps
-                + " checkpointPrefixExpansions=" + checkpointPrefixExpansions + " checkpointPrefixInputs=" + checkpointPrefixInputs
-                + " prefixCheckMs=" + prefixCheckNanos / 1_000_000.0D + " restoreMs=" + restoreNanos / 1_000_000.0D
-                + " retainedMaterialVisits=" + retainedMaterialVisits
-                + " retainedPatternExpansions=" + retainedPatternExpansions + " retainedInputExpansions=" + retainedInputExpansions
-                + " materialVisits=" + materialVisits + " patternExpansions=" + patternExpansions
-                + " inputExpansions=" + inputExpansions
-                + " graphCacheHits=" + graphCacheHits + " graphInvalidations=" + graphInvalidations
-                + " edgeRowsReused=" + edgeRowsReused + " edgeRowsRebuilt=" + edgeRowsRebuilt
-                + " expansionCacheHits=" + expansionCacheHits + " expansionCacheMisses=" + expansionCacheMisses
-                + " expansionInvalidations=" + expansionInvalidations + " expansionCacheBypasses=" + expansionCacheBypasses);
+        ECOPlanningStageLogger.statistics(
+                "acyclic_retries", startedNanos,
+                "status=" + status + " attempts=" + attempts + " switches=" + candidateSwitches
+                    + " universeBuilds=" + universeBuilds + " universeMs=" + universeNanos / 1_000_000.0D
+                    + " graphBuilds=" + activeGraphBuilds + " graphMs=" + activeGraphNanos / 1_000_000.0D
+                    + " prunedGraphBuilds=" + prunedGraphBuilds + " prunedGraphMs=" + prunedGraphNanos / 1_000_000.0D
+                    + " sccPasses=" + sccPasses + " sccMs=" + sccNanos / 1_000_000.0D
+                    + " condensationBuilds=" + condensationBuilds
+                    + " condensationMs=" + condensationNanos / 1_000_000.0D
+                    + " runOnce=" + runOnceCalls + " runOnceMs=" + runOnceNanos / 1_000_000.0D
+                    + " incrementalRestores=" + incrementalRestores + " incrementalFallbacks=" + incrementalFallbacks
+                    + " checkpointCopies=" + checkpointCopies + " checkpointMs=" + checkpointNanos / 1_000_000.0D
+                    + " checkpointBoundary=" + checkpointBoundary + " checkpointDecision=" + checkpointDecision
+                    + " checkpointPrefixSteps=" + checkpointPrefixSteps
+                    + " checkpointPrefixExpansions=" + checkpointPrefixExpansions
+                    + " checkpointPrefixInputs=" + checkpointPrefixInputs
+                    + " prefixCheckMs=" + prefixCheckNanos / 1_000_000.0D + " restoreMs=" + restoreNanos / 1_000_000.0D
+                    + " retainedMaterialVisits=" + retainedMaterialVisits
+                    + " retainedPatternExpansions=" + retainedPatternExpansions
+                    + " retainedInputExpansions=" + retainedInputExpansions
+                    + " materialVisits=" + materialVisits + " patternExpansions=" + patternExpansions
+                    + " inputExpansions=" + inputExpansions
+                    + " graphCacheHits=" + graphCacheHits + " graphInvalidations=" + graphInvalidations
+                    + " edgeRowsReused=" + edgeRowsReused + " edgeRowsRebuilt=" + edgeRowsRebuilt
+                    + " expansionCacheHits=" + expansionCacheHits + " expansionCacheMisses=" + expansionCacheMisses
+                    + " expansionInvalidations=" + expansionInvalidations
+                    + " expansionCacheBypasses=" + expansionCacheBypasses
+        );
     }
 }

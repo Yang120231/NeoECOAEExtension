@@ -641,7 +641,9 @@ final class ComputationCpuStatusPanel extends BindableValue<CompoundTag> {
         // Respect popup layering and the same row/gap bounds as the tooltip and right-click actions.
         var item = hit == itemHit ? itemAt((float) mouseX, (float) mouseY)
             : hit == taskHit ? taskAt((float) mouseX, (float) mouseY) : null;
-        if (item == null) return super.getXEIIngredientOverMouse(mouseX, mouseY);
+        if (item == null) {
+            return super.getXEIIngredientOverMouse(mouseX, mouseY);
+        }
         return EmiStackHelper.toEmiStack(new GenericStack(item.key(), 1));
     }
 
@@ -757,8 +759,10 @@ final class ComputationCpuStatusPanel extends BindableValue<CompoundTag> {
         if (hasTarget) {
             time.append(String.format(Locale.ROOT, "  %.1f%%", selected.progress() * 100));
         }
-        ComputationCpuSelector.fittedText(context, font, time.getString(),
-            x + TIME_X, y + TIME_Y, TIME_WIDTH, 1.25F, TEXT_LIGHT);
+        ComputationCpuSelector.fittedText(
+                context, font, time.getString(),
+                x + TIME_X, y + TIME_Y, TIME_WIDTH, 1.25F, TEXT_LIGHT
+        );
         // Switch complete acknowledged pages together with the rows used for hit testing.
         cpuPage.advance();
         itemPage.advance();
@@ -778,8 +782,10 @@ final class ComputationCpuStatusPanel extends BindableValue<CompoundTag> {
         try {
             if (itemTotal == 0 && hasTarget) {
                 key(context, selected.output(), x + ITEM_X + ITEM_WIDTH - 19, y + LIST_Y + 3, 1.0F);
-                drawItemDescription(context, font, List.of(GuiText.Crafting.text(selected.amount(selected.requested(), false))),
-                        x + ITEM_X, y + LIST_Y);
+                drawItemDescription(
+                        context, font, List.of(GuiText.Crafting.text(selected.amount(selected.requested(), false))),
+                        x + ITEM_X, y + LIST_Y
+                );
             }
             for (int index = 0; index < itemPage.size(); index++) {
                 double row = itemPage.row(index);

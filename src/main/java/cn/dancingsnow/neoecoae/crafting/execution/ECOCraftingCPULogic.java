@@ -271,7 +271,9 @@ public class ECOCraftingCPULogic extends cn.dancingsnow.neoecoae.api.me.ECOCraft
     public int executeNormalCrafting(
             int maxPatterns, CraftingService craftingService, IEnergyService energyService, Level level) {
         var current = job;
-        if (current == null) return 0;
+        if (current == null) {
+            return 0;
+        }
         return taskScheduler.execute(
                 maxPatterns,
                 craftingService,
@@ -282,7 +284,8 @@ public class ECOCraftingCPULogic extends cn.dancingsnow.neoecoae.api.me.ECOCraft
                 pattern -> collectAvailableProviders(craftingService, pattern),
                 () -> job == current,
                 createCpuContext(TickHandler.instance().getCurrentTick()),
-                this::invokeNormalProvider);
+                this::invokeNormalProvider
+        );
     }
 
     /**

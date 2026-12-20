@@ -53,16 +53,24 @@ public final class ECOCraftingPlannerService {
     private final AE2CraftingPlanBridge bridge = new AE2CraftingPlanBridge();
 
     // One speculative job, no backlog. Never queue confirmation work behind unrelated previews.
-    private final ScheduledThreadPoolExecutor previewWorker = new ScheduledThreadPoolExecutor(1, task -> {
-        Thread thread = new Thread(task, "ECO Craft Amount Preview");
-        thread.setDaemon(true);
-        thread.setPriority(Thread.MIN_PRIORITY);
-        return thread;
-    });
+    private final ScheduledThreadPoolExecutor previewWorker = new ScheduledThreadPoolExecutor(
+            1,
+            task -> {
+                Thread thread = new Thread(task, "ECO Craft Amount Preview");
+                thread.setDaemon(true);
+                thread.setPriority(Thread.MIN_PRIORITY);
+                return thread;
+            }
+    );
     private volatile Preview preview;
     private Future<?> previewExpiry;
 
-    private record Preview(Session session, long revision, long generation, Future<CompiledStructureCache.Structure> work) {
+    private record Preview(
+            Session session,
+            long revision,
+            long generation,
+            Future<CompiledStructureCache.Structure> work
+    ) {
         boolean current() {
             return CompiledStructureCache.revision(session.craftingService) == revision
                 && AE2PatternIntrospection.reloadGeneration() == generation;
@@ -77,17 +85,29 @@ public final class ECOCraftingPlannerService {
     }
 
     public synchronized void prewarm(ICraftingService service, AEKey goal, ECOPlannerOptions options) {
-        if (preview != null && !preview.work.isDone()) return;
+        if (preview != null && !preview.work.isDone()) {
+            return;
+        }
         long revision = CompiledStructureCache.revision(service);
         long generation = AE2PatternIntrospection.reloadGeneration();
-        if (revision < 0 || CompiledStructureCache.get(service, revision, generation, goal,
+        if (revision < 0 || CompiledStructureCache.get(
+                service, revision, generation, goal,
                 options.cyclePlanningEnabled(), options.ignorePatternSubstitutions(),
-                options.fuzzyPlanningItemIds()) != null) return;
+                options.fuzzyPlanningItemIds()
+        ) != null) {
+            return;
+        }
 
-        var session = createSession(service, goal, PlannerInventorySnapshot.exact(java.util.Map.of(), Set.of()),
-            options.cyclePlanningEnabled(), options.ignorePatternSubstitutions(), options.fuzzyPlanningItemIds());
-        if (preview != null && preview.matches(session) && preview.session.compiledContractGeneration == generation) return;
-        if (previewExpiry != null) previewExpiry.cancel(false);
+        var session = createSession(
+                service, goal, PlannerInventorySnapshot.exact(java.util.Map.of(), Set.of()),
+                options.cyclePlanningEnabled(), options.ignorePatternSubstitutions(), options.fuzzyPlanningItemIds()
+        );
+        if (preview != null && preview.matches(session) && preview.session.compiledContractGeneration == generation) {
+            return;
+        }
+        if (previewExpiry != null) {
+            previewExpiry.cancel(false);
+        }
         previewWorker.setRemoveOnCancelPolicy(true);
         var work = previewWorker.submit(() -> {
             var budget = new ECOPlanningBudget(ECOCancellation.NONE);
@@ -98,16 +118,23 @@ public final class ECOCraftingPlannerService {
                     throw new InterruptedException("Crafting network changed during preview");
                 }
             });
-            return new CompiledStructureCache.Structure(session.compiled, session.condensation,
-                session.liteCraftingMode);
+            return new CompiledStructureCache.Structure(
+                    session.compiled, session.condensation,
+                    session.liteCraftingMode
+            );
         });
         preview = new Preview(session, revision, generation, work);
         // A structure larger than the shared cache limit can still reach the next page.
-        previewExpiry = previewWorker.schedule(() -> {
-            synchronized (this) {
-                if (preview != null && preview.work == work) preview = null;
-            }
-        }, 30, TimeUnit.SECONDS);
+        previewExpiry = previewWorker.schedule(
+                () -> {
+                    synchronized (this) {
+                        if (preview != null && preview.work == work) {
+                            preview = null;
+                        }
+                    }
+                },
+                30, TimeUnit.SECONDS
+        );
     }
 
     /**
@@ -133,16 +160,26 @@ public final class ECOCraftingPlannerService {
         // Called only on a planning worker, before the order's own search budget starts.
         void awaitPrewarm() throws InterruptedException {
             Preview pending = preview;
-            if (pending == null || !pending.matches(this)) return;
+            if (pending == null || !pending.matches(this)) {
+                return;
+            }
             boolean waiting = !pending.work.isDone();
             try {
                 var structure = pending.work.get();
-                if (!pending.current()) return;
+                if (!pending.current()) {
+                    return;
+                }
                 useStructure(structure, pending.revision, pending.generation);
-                if (NEConfig.ecoPlanningStageDebug) LOGGER.info("[ECO-PLANNER] Preview {} goal={} revision={}",
-                    waiting ? "joined" : "ready", goal, pending.revision);
+                if (NEConfig.ecoPlanningStageDebug) {
+                    LOGGER.info(
+                            "[ECO-PLANNER] Preview {} goal={} revision={}",
+                            waiting ? "joined" : "ready", goal, pending.revision
+                    );
+                }
             } catch (ExecutionException failed) {
-                if (NEConfig.ecoPlanningStageDebug) LOGGER.debug("[ECO-PLANNER] Preview failed", failed.getCause());
+                if (NEConfig.ecoPlanningStageDebug) {
+                    LOGGER.debug("[ECO-PLANNER] Preview failed", failed.getCause());
+                }
             }
         }
 
@@ -203,10 +240,16 @@ public final class ECOCraftingPlannerService {
                     long componentStarted = ECOPlanningStageLogger.start();
                     try {
                         if (liteCraftingMode) {
-                            solved = componentPlanner.planLite(compiled, condensation, inventorySnapshot, amount,
-                                    cyclePlanningEnabled, cancellation, candidate -> {
-                                        var ready = buildResult(candidate, amount, simulation, startedNanos, callerCancellation);
-                                        if (!ready.executable() && !(simulation && ready.status() == PlanningStatus.SUCCESS)) {
+                            solved = componentPlanner.planLite(
+                                    compiled, condensation, inventorySnapshot, amount,
+                                    cyclePlanningEnabled, cancellation,
+                                    candidate -> {
+                                        var ready = buildResult(
+                                                candidate, amount, simulation,
+                                                startedNanos, callerCancellation
+                                        );
+                                        if (!ready.executable()
+                                                && !(simulation && ready.status() == PlanningStatus.SUCCESS)) {
                                             return false;
                                         }
                                         if (onReady == null && ready.status() != PlanningStatus.SUCCESS) {
@@ -215,17 +258,24 @@ public final class ECOCraftingPlannerService {
                                         }
                                         accepted[0] = ready;
                                         return true;
-                                    });
+                                    }
+                            );
                         } else {
-                            if (activeSelection == null) synchronized (initializationLock) {
-                                if (activeSelection == null) {
-                                    budgetStage = "route_selection";
-                                    activeSelection = componentPlanner.selectRoutes(condensation, cyclePlanningEnabled, cancellation);
+                            if (activeSelection == null) {
+                                synchronized (initializationLock) {
+                                    if (activeSelection == null) {
+                                        budgetStage = "route_selection";
+                                        activeSelection = componentPlanner.selectRoutes(
+                                                condensation, cyclePlanningEnabled, cancellation
+                                        );
+                                    }
                                 }
                             }
                             budgetStage = "component_planning";
-                            solved = componentPlanner.planWithRouteFallback(compiled, condensation, activeSelection,
-                                    inventorySnapshot, amount, cyclePlanningEnabled, ignorePatternSubstitutions, cancellation,
+                            solved = componentPlanner.planWithRouteFallback(
+                                    compiled, condensation, activeSelection,
+                                    inventorySnapshot, amount, cyclePlanningEnabled, ignorePatternSubstitutions,
+                                    cancellation,
                                     candidate -> {
                                         ECOCancellation candidateCancellation = accepted[0] == null
                                             ? callerCancellation : searchCancellation;
@@ -256,7 +306,9 @@ public final class ECOCraftingPlannerService {
                                             startedNanos, true, "backend=" + (ready.status() == PlanningStatus.SUCCESS
                                                 ? "AE2_LONG" : "ECO_EXACT"));
                                         return true;
-                                    }, onReady != null);
+                                    },
+                                    onReady != null
+                            );
                         }
                     } catch (InterruptedException | RuntimeException e) {
                         ECOPlanningStageLogger.finish("component_planning", componentStarted, false,
@@ -468,10 +520,13 @@ public final class ECOCraftingPlannerService {
         }
 
         private ComponentPlanner.Outcome rejectUnclosedSuccess(ComponentPlanner.Outcome solved, long amount) {
-            if (solved.status() != PlanningStatus.SUCCESS && !solved.completeCandidate()) return solved;
-            var issue = ECOPlanMaterialValidator.firstDeficit(solved.state(), goal, amount, compiled,
-                liteCraftingMode);
-            if (issue == null) return solved;
+            if (solved.status() != PlanningStatus.SUCCESS && !solved.completeCandidate()) {
+                return solved;
+            }
+            var issue = ECOPlanMaterialValidator.firstDeficit(solved.state(), goal, amount, compiled, liteCraftingMode);
+            if (issue == null) {
+                return solved;
+            }
 
             String key = issue.key() == null ? "<plan>" : issue.key().toString();
             String message = "Raw AE2 task vector is not materially closed: key=" + key

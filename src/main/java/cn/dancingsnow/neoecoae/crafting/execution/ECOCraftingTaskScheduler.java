@@ -121,17 +121,26 @@ final class ECOCraftingTaskScheduler {
         inputTemplateCache.inventoryChanged(key);
     }
 
-    int execute(int maxPatterns, CraftingService craftingService, IEnergyService energyService,
-            Level level, ExecutingCraftingJob current, ListCraftingInventory inventory,
+    int execute(
+            int maxPatterns,
+            CraftingService craftingService,
+            IEnergyService energyService,
+            Level level,
+            ExecutingCraftingJob current,
+            ListCraftingInventory inventory,
             Function<IPatternDetails, Iterable<ICraftingProvider>> providerSupplier,
-            BooleanSupplier jobStillActive, ECOCraftingCpuContext cpuContext,
-            ECOCraftingProviderDispatcher.ECOCraftingNormalPush normalPush) {
+            BooleanSupplier jobStillActive,
+            ECOCraftingCpuContext cpuContext,
+            ECOCraftingProviderDispatcher.ECOCraftingNormalPush normalPush
+    ) {
         providerCursor.beginPass(craftingService, TickHandler.instance().getCurrentTick());
         providerDispatcher.beginTick(TickHandler.instance().getCurrentTick());
         var server = level.getServer();
         long deadline = server == null ? Long.MAX_VALUE : server.getNextTickTime();
         int allowance = budget.beginPass(cpuContext.gameTick(), cpuContext.coProcessors(), maxPatterns, deadline);
-        if (allowance <= 0) return 0;
+        if (allowance <= 0) {
+            return 0;
+        }
         stallDiagnostics.beginDispatch(allowance, allowance);
 
         int totalPushed = 0;
@@ -175,7 +184,10 @@ final class ECOCraftingTaskScheduler {
                     releasePreferredPattern(candidate.pattern());
                     continue;
                 }
-                long allowedCount = Math.min(allowance - totalPushed, Math.min(candidate.maxDispatchCount(), progress.value));
+                long allowedCount = Math.min(
+                        allowance - totalPushed,
+                        Math.min(candidate.maxDispatchCount(), progress.value)
+                );
                 if (allowedCount <= 0L) {
                     logReason(current, candidate, "dispatch-allowance-empty",
                             "candidateMax=" + candidate.maxDispatchCount() + " taskRemaining=" + progress.value);
@@ -239,7 +251,9 @@ final class ECOCraftingTaskScheduler {
                     logReason(current, candidate, "no-ready-provider", "provider availability or dispatch policy rejected all providers");
                     stallDiagnostics.noReadyProvider();
                     releasePreferredPattern(pattern);
-                    if (candidate.blocksOrderedPhase()) blockedOrderedPhases.set(candidate.phaseIndex());
+                    if (candidate.blocksOrderedPhase()) {
+                        blockedOrderedPhases.set(candidate.phaseIndex());
+                    }
                     continue;
                 }
 
@@ -335,8 +349,12 @@ final class ECOCraftingTaskScheduler {
                 // separate from provider round-robin state: no provider was accepted.
                 resumeDispatchPattern = candidates.get((start + inspected) % candidates.size()).pattern();
             }
-            if (!acceptedInPass) break;
-            if (totalPushed >= allowance || !budget.hasTime()) break;
+            if (!acceptedInPass) {
+                break;
+            }
+            if (totalPushed >= allowance || !budget.hasTime()) {
+                break;
+            }
             // Re-enter with a fresh candidate snapshot so independent tasks can advance
             // in the same CPU callback without allowing an old dependency snapshot to leak.
         }

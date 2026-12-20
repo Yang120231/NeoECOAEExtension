@@ -26,14 +26,25 @@ public final class JointOutputDemandQueue {
     private final PriorityQueue<AEKey> ready = new PriorityQueue<>(Comparator.comparingInt(rank::get));
     private final int initialRanks;
 
-    public JointOutputDemandQueue(List<AEKey> order, Map<AEKey, CompiledPattern> selected,
-            Set<IPatternDetails> deferredPatterns, Set<AEKey> stockLeaves) {
+    public JointOutputDemandQueue(
+            List<AEKey> order,
+            Map<AEKey, CompiledPattern> selected,
+            Set<IPatternDetails> deferredPatterns,
+            Set<AEKey> stockLeaves
+    ) {
         this(order, selected, deferredPatterns, stockLeaves, false);
     }
 
-    public JointOutputDemandQueue(List<AEKey> order, Map<AEKey, CompiledPattern> selected,
-            Set<IPatternDetails> deferredPatterns, Set<AEKey> stockLeaves, boolean materialRoute) {
-        for (AEKey key : order) rank.putIfAbsent(key, rank.size());
+    public JointOutputDemandQueue(
+            List<AEKey> order,
+            Map<AEKey, CompiledPattern> selected,
+            Set<IPatternDetails> deferredPatterns,
+            Set<AEKey> stockLeaves,
+            boolean materialRoute
+    ) {
+        for (AEKey key : order) {
+            rank.putIfAbsent(key, rank.size());
+        }
         initialRanks = rank.size();
         selected.forEach((key, pattern) -> {
             if (stockLeaves.contains(key) || deferredPatterns.contains(pattern.details())) return;
@@ -43,7 +54,9 @@ public final class JointOutputDemandQueue {
                 }
             }
             // Keep strict topological order for the material trial, including prefix replay.
-            if (materialRoute) return;
+            if (materialRoute) {
+                return;
+            }
             for (var output : pattern.outputs()) {
                 if (!output.what().equals(key)) {
                     jointSources.computeIfAbsent(output.what(), ignored -> new HashSet<>()).add(key);
@@ -59,12 +72,18 @@ public final class JointOutputDemandQueue {
      */
     public boolean canCredit(CompiledPattern source, AEKey output, Map<AEKey, CompiledPattern> selected) {
         AEKey product = source.producedKey();
-        if (product.equals(output)) return true;
+        if (product.equals(output)) {
+            return true;
+        }
         var other = selected.get(output);
-        if (other != null && other.details().equals(source.details())) return true;
+        if (other != null && other.details().equals(source.details())) {
+            return true;
+        }
         int supplier = rank.get(product);
         for (var consumer : dependents.getOrDefault(output, Set.of())) {
-            if (rank.get(consumer) >= supplier) return false;
+            if (rank.get(consumer) >= supplier) {
+                return false;
+            }
         }
         return true;
     }
@@ -74,7 +93,9 @@ public final class JointOutputDemandQueue {
         if (queued.add(key)) ready.add(key);
     }
 
-    public boolean isEmpty() { return ready.isEmpty(); }
+    public boolean isEmpty() {
+        return ready.isEmpty();
+    }
 
     /**
      * Restore only queue operations, using this attempt's ranks and potential joint-output dependencies.
@@ -82,15 +103,26 @@ public final class JointOutputDemandQueue {
      * input additions are replayed only for steps that actually expanded a recipe. No quantities or
      * material allocations are recomputed here. The caller resets the queue if the prefix diverges.
      */
-    public boolean restorePrefix(List<AEKey> polled, BitSet expanded, Map<AEKey, CompiledPattern> previous,
-            Map<AEKey, CompiledPattern> selected, ECOCancellation cancellation)
+    public boolean restorePrefix(
+            List<AEKey> polled,
+            BitSet expanded,
+            Map<AEKey, CompiledPattern> previous,
+            Map<AEKey, CompiledPattern> selected,
+            ECOCancellation cancellation
+    )
             throws InterruptedException {
         for (int i = 0; i < polled.size(); i++) {
             AEKey key = polled.get(i);
             CompiledPattern pattern = previous.get(key);
-            if (pattern != selected.get(key) || !key.equals(poll(cancellation))) return false;
-            if (expanded.get(i)) for (var input : pattern.inputs()) {
-                if (!pattern.specialAnalysis().excludesFromCycleGraph(input)) add(input.key());
+            if (pattern != selected.get(key) || !key.equals(poll(cancellation))) {
+                return false;
+            }
+            if (expanded.get(i)) {
+                for (var input : pattern.inputs()) {
+                    if (!pattern.specialAnalysis().excludesFromCycleGraph(input)) {
+                        add(input.key());
+                    }
+                }
             }
         }
         return true;
@@ -99,7 +131,9 @@ public final class JointOutputDemandQueue {
     public void reset(Set<AEKey> goals) {
         ready.clear();
         queued.clear();
-        if (rank.size() != initialRanks) rank.values().removeIf(value -> value >= initialRanks);
+        if (rank.size() != initialRanks) {
+            rank.values().removeIf(value -> value >= initialRanks);
+        }
         goals.forEach(this::add);
     }
 

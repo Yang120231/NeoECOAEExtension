@@ -18,8 +18,11 @@ public final class PlannerInventorySnapshot {
 
     private final @Nullable Integer captureServerTick;
 
-    private PlannerInventorySnapshot(java.util.Map<AEKey, PlannerAmount> inventory,
-            java.util.Set<AEKey> unboundedKeys, @Nullable Integer captureServerTick) {
+    private PlannerInventorySnapshot(
+            java.util.Map<AEKey, PlannerAmount> inventory,
+            java.util.Set<AEKey> unboundedKeys,
+            @Nullable Integer captureServerTick
+    ) {
         this.captureServerTick = captureServerTick;
         this.keys = new AEKey[inventory.size()];
         this.amounts = new PlannerAmount[inventory.size()];
@@ -31,8 +34,11 @@ public final class PlannerInventorySnapshot {
             PlannerAmount amount = entry.getValue();
             amounts[index++] = amount;
             int sign = amount.signum();
-            if (sign > 0) positive++;
-            else if (sign < 0) negative = true;
+            if (sign > 0) {
+                positive++;
+            } else if (sign < 0) {
+                negative = true;
+            }
         }
         this.positiveEntries = positive;
         this.negativeStock = negative;
@@ -54,15 +60,23 @@ public final class PlannerInventorySnapshot {
 
     /** Same exact stock; identity and the cached hashes short-cut the common cases without a full scan. */
     public boolean sameContent(PlannerInventorySnapshot other) {
-        if (other == this) return true;
+        if (other == this) {
+            return true;
+        }
         return other != null && contentHash() == other.contentHash()
             && unboundedKeys.equals(other.unboundedKeys) && exactAmounts.equals(other.exactAmounts);
     }
 
     /** Trusted derivation: arrays and map are freshly built by this class and never escape mutable. */
-    private PlannerInventorySnapshot(AEKey[] keys, PlannerAmount[] amounts,
-            java.util.Map<AEKey, PlannerAmount> exactAmounts, java.util.Set<AEKey> unboundedKeys,
-            int positiveEntries, boolean negativeStock, @Nullable Integer captureServerTick) {
+    private PlannerInventorySnapshot(
+            AEKey[] keys,
+            PlannerAmount[] amounts,
+            java.util.Map<AEKey, PlannerAmount> exactAmounts,
+            java.util.Set<AEKey> unboundedKeys,
+            int positiveEntries,
+            boolean negativeStock,
+            @Nullable Integer captureServerTick
+    ) {
         this.keys = keys;
         this.amounts = amounts;
         this.exactAmounts = java.util.Collections.unmodifiableMap(exactAmounts);
@@ -90,13 +104,18 @@ public final class PlannerInventorySnapshot {
         return exact(inventory, unboundedKeys, null);
     }
 
-    public static PlannerInventorySnapshot exact(java.util.Map<AEKey, PlannerAmount> inventory,
-            java.util.Set<AEKey> unboundedKeys, @Nullable Integer captureServerTick) {
+    public static PlannerInventorySnapshot exact(
+            java.util.Map<AEKey, PlannerAmount> inventory,
+            java.util.Set<AEKey> unboundedKeys,
+            @Nullable Integer captureServerTick
+    ) {
         return new PlannerInventorySnapshot(inventory, unboundedKeys, captureServerTick);
     }
 
     /** Tick passed to the inventory sampler (not the last provider update or the confirmation tick). */
-    public @Nullable Integer captureServerTick() { return captureServerTick; }
+    public @Nullable Integer captureServerTick() {
+        return captureServerTick;
+    }
     public java.util.Map<AEKey, PlannerAmount> amounts() { return exactAmounts; }
     public PlannerAmount amountOf(AEKey key) { return exactAmounts.getOrDefault(key, PlannerAmount.ZERO); }
     public java.util.Set<AEKey> unboundedKeys() { return unboundedKeys; }
@@ -108,7 +127,9 @@ public final class PlannerInventorySnapshot {
 
     // Models that previously initialized a counter must still reject malformed stock, even for unrelated keys.
     public void requireValidStock() {
-        if (negativeStock) throw new IllegalArgumentException("negative planner counter amount");
+        if (negativeStock) {
+            throw new IllegalArgumentException("negative planner counter amount");
+        }
     }
 
     public PlannerCounter newStoredCounter() {
@@ -119,7 +140,11 @@ public final class PlannerInventorySnapshot {
     public java.util.Set<AEKey> copyStoredKeys() {
         requireValidStock();
         var result = new java.util.LinkedHashSet<AEKey>();
-        for (int i = 0; i < keys.length; i++) if (!amounts[i].isZero()) result.add(keys[i]);
+        for (int i = 0; i < keys.length; i++) {
+            if (!amounts[i].isZero()) {
+                result.add(keys[i]);
+            }
+        }
         result.addAll(unboundedKeys);
         return result;
     }
@@ -130,7 +155,9 @@ public final class PlannerInventorySnapshot {
 
     /** The same stock with {@code reserved} amounts set aside; unbounded keys stay unbounded. */
     public PlannerInventorySnapshot withoutReserved(java.util.Map<AEKey, PlannerAmount> reserved) {
-        if (reserved.isEmpty()) return this;
+        if (reserved.isEmpty()) {
+            return this;
+        }
         var remaining = new java.util.LinkedHashMap<AEKey, PlannerAmount>();
         for (int i = 0; i < keys.length; i++) {
             PlannerAmount held = reserved.get(keys[i]);
@@ -149,8 +176,10 @@ public final class PlannerInventorySnapshot {
      * {@code consumed} (clamped at zero) and then marked {@code unbounded}: key order is preserved, exhausted
      * finite keys are dropped and unbounded keys carry {@link PlannerCounter#UNBOUNDED_MARKER}.
      */
-    public PlannerInventorySnapshot remainingAfter(java.util.Map<AEKey, PlannerAmount> consumed,
-            java.util.Set<AEKey> unbounded) {
+    public PlannerInventorySnapshot remainingAfter(
+            java.util.Map<AEKey, PlannerAmount> consumed,
+            java.util.Set<AEKey> unbounded
+    ) {
         int capacity = keys.length + unbounded.size();
         AEKey[] resultKeys = new AEKey[capacity];
         PlannerAmount[] resultAmounts = new PlannerAmount[capacity];
@@ -182,8 +211,10 @@ public final class PlannerInventorySnapshot {
             resultKeys = java.util.Arrays.copyOf(resultKeys, size);
             resultAmounts = java.util.Arrays.copyOf(resultAmounts, size);
         }
-        return new PlannerInventorySnapshot(resultKeys, resultAmounts, exact, java.util.Set.copyOf(unbounded),
-            positive, false, captureServerTick);
+        return new PlannerInventorySnapshot(
+                resultKeys, resultAmounts, exact, java.util.Set.copyOf(unbounded),
+                positive, false, captureServerTick
+        );
     }
 
     /** Independent bounded projection for APIs that still require long-valued stock. */

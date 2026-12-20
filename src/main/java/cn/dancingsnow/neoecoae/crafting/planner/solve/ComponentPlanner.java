@@ -114,7 +114,9 @@ public final class ComponentPlanner {
 
     /** Package-visible budget override for deterministic route-search tests. */
     public ComponentPlanner(AcyclicCraftingSolver acyclicSolver, CycleSolver cycleSolver, int maxRouteAttempts) {
-        if (maxRouteAttempts < 0) throw new IllegalArgumentException("Route attempt budget must not be negative");
+        if (maxRouteAttempts < 0) {
+            throw new IllegalArgumentException("Route attempt budget must not be negative");
+        }
         this.acyclicSolver = acyclicSolver;
         this.cycleSolver = cycleSolver;
         this.activeRouteSelector = new ActiveRouteSelector();
@@ -122,19 +124,32 @@ public final class ComponentPlanner {
     }
 
     /** Keep AE's fixed route as fallback. Only a validated trial may switch to the optional producers. */
-    public Outcome planLite(CompiledNetwork network, CondensationGraph condensation,
-            PlannerInventorySnapshot snapshot, long amount, boolean cyclePlanningEnabled,
-            ECOCancellation cancellation) throws InterruptedException {
+    public Outcome planLite(
+            CompiledNetwork network,
+            CondensationGraph condensation,
+            PlannerInventorySnapshot snapshot,
+            long amount,
+            boolean cyclePlanningEnabled,
+            ECOCancellation cancellation
+    ) throws InterruptedException {
         return planLite(network, condensation, snapshot, amount, cyclePlanningEnabled, cancellation, null);
     }
 
-    public Outcome planLite(CompiledNetwork network, CondensationGraph condensation,
-            PlannerInventorySnapshot snapshot, long amount, boolean cyclePlanningEnabled,
-            ECOCancellation cancellation, @Nullable CandidateListener listener) throws InterruptedException {
+    public Outcome planLite(
+            CompiledNetwork network,
+            CondensationGraph condensation,
+            PlannerInventorySnapshot snapshot,
+            long amount,
+            boolean cyclePlanningEnabled,
+            ECOCancellation cancellation,
+            @Nullable CandidateListener listener
+    ) throws InterruptedException {
         if (cyclePlanningEnabled && !condensation.cycles().isEmpty()) {
             var fixedSelection = activeRouteSelector.select(condensation.source(), false, cancellation);
-            return planWithSeedScope(network, fixedSelection, fixedSelection.cyclicComponents(), snapshot, amount,
-                    true, true, cancellation, listener);
+            return planWithSeedScope(
+                    network, fixedSelection, fixedSelection.cyclicComponents(), snapshot, amount,
+                    true, true, cancellation, listener
+            );
         }
         var solved = acyclicSolver.solveLite(network, condensation, snapshot, amount, cancellation);
         List<CycleDiagnostic> cycles = new ArrayList<>();
@@ -148,18 +163,32 @@ public final class ComponentPlanner {
         return singleAcyclicOutcome(network, amount, solved, cycles);
     }
 
-    public Outcome planOrdinary(CompiledNetwork network, AcyclicRoutePlan route, PlannerInventorySnapshot snapshot,
-            long amount, ECOCancellation cancellation) throws InterruptedException {
-        return singleAcyclicOutcome(network, amount, acyclicSolver.solveOrdinary(network, route, snapshot, amount,
-            cancellation), List.of());
+    public Outcome planOrdinary(
+            CompiledNetwork network,
+            AcyclicRoutePlan route,
+            PlannerInventorySnapshot snapshot,
+            long amount,
+            ECOCancellation cancellation
+    ) throws InterruptedException {
+        return singleAcyclicOutcome(
+                network, amount,
+                acyclicSolver.solveOrdinary(network, route, snapshot, amount, cancellation),
+                List.of()
+        );
     }
 
-    private static Outcome singleAcyclicOutcome(CompiledNetwork network, long amount, AcyclicCraftingSolver.Outcome solved,
-            List<CycleDiagnostic> cycles) {
+    private static Outcome singleAcyclicOutcome(
+            CompiledNetwork network,
+            long amount,
+            AcyclicCraftingSolver.Outcome solved,
+            List<CycleDiagnostic> cycles
+    ) {
         var physical = Set.copyOf(solved.state().plannerPatternTimes().keySet());
-        var component = new ComponentPlanningResult(Map.of(network.goal(), PlannerAmount.of(Math.max(0L, amount))),
-            Map.of(), 0, ComponentPlanningResult.Type.ACYCLIC, ComponentPlanningResult.Status.PLANNED,
-            physical, physical, null, null, Map.of(), null, null, CycleExecutionDisposition.NOT_REQUIRED);
+        var component = new ComponentPlanningResult(
+                Map.of(network.goal(), PlannerAmount.of(Math.max(0L, amount))),
+                Map.of(), 0, ComponentPlanningResult.Type.ACYCLIC, ComponentPlanningResult.Status.PLANNED,
+                physical, physical, null, null, Map.of(), null, null, CycleExecutionDisposition.NOT_REQUIRED
+        );
         solved.trace().addComponent(new ComponentTrace(0, ComponentTrace.Type.ACYCLIC, List.copyOf(network.keys())));
         return new Outcome(solved.status(), solved.state(), solved.trace(), cycles, List.of(component), List.of(0));
     }
@@ -182,8 +211,10 @@ public final class ComponentPlanner {
                         boolean ignorePatternSubstitutions, ECOCancellation cancellation) throws InterruptedException {
         ActiveRouteSelector.Selection activeSelection = selectRoutes(condensation, cyclePlanningEnabled,
                 cancellation);
-        return planWithSeedScope(network, activeSelection, condensation.cycles(), snapshot, amount,
-                cyclePlanningEnabled, ignorePatternSubstitutions, cancellation, null);
+        return planWithSeedScope(
+                network, activeSelection, condensation.cycles(), snapshot, amount,
+                cyclePlanningEnabled, ignorePatternSubstitutions, cancellation, null
+        );
     }
 
     public ActiveRouteSelector.Selection selectRoutes(CondensationGraph condensation,
@@ -220,29 +251,47 @@ public final class ComponentPlanner {
     public Outcome plan(CompiledNetwork network, ActiveRouteSelector.Selection activeSelection,
                         KeyCounter inventory, PlannerInventorySnapshot snapshot, long amount, boolean cyclePlanningEnabled,
                         boolean ignorePatternSubstitutions, ECOCancellation cancellation) throws InterruptedException {
-        return planWithSeedScope(network, activeSelection, activeSelection.cyclicComponents(), snapshot,
-                amount, cyclePlanningEnabled, ignorePatternSubstitutions, cancellation, null);
+        return planWithSeedScope(
+                network, activeSelection, activeSelection.cyclicComponents(), snapshot,
+                amount, cyclePlanningEnabled, ignorePatternSubstitutions, cancellation, null
+        );
     }
 
-    private Outcome planWithSeedScope(CompiledNetwork network, ActiveRouteSelector.Selection activeSelection,
-                        List<CycleComponent> seedScope, PlannerInventorySnapshot snapshot,
-                        long amount, boolean cyclePlanningEnabled, boolean ignorePatternSubstitutions,
-                        ECOCancellation cancellation, @Nullable CandidateListener listener) throws InterruptedException {
-        var budget = cancellation instanceof ECOPlanningBudget existing ? existing : new ECOPlanningBudget(cancellation);
+    private Outcome planWithSeedScope(
+            CompiledNetwork network,
+            ActiveRouteSelector.Selection activeSelection,
+            List<CycleComponent> seedScope,
+            PlannerInventorySnapshot snapshot,
+            long amount,
+            boolean cyclePlanningEnabled,
+            boolean ignorePatternSubstitutions,
+            ECOCancellation cancellation,
+            @Nullable CandidateListener listener
+    ) throws InterruptedException {
+        var budget = cancellation instanceof ECOPlanningBudget existing
+                ? existing
+                : new ECOPlanningBudget(cancellation);
         ExternalDemandPlanner externalDemandPlanner = new ExternalDemandPlanner(acyclicSolver);
         SeedFloors seeds = seedFloors(network, seedScope, snapshot, cyclePlanningEnabled, budget);
         var reduced = seeds.reduce(snapshot);
         if (listener != null && hasJointCycle(network, activeSelection)) {
-            var trial = tryMaterialRoute(network, activeSelection, reduced, amount, ignorePatternSubstitutions,
-                budget, seeds, candidate -> {
-                    seeds.report(candidate.trace());
-                    return listener.accept(candidate);
-                });
-            if (trial != null) return trial;
+            var trial = tryMaterialRoute(
+                    network, activeSelection, reduced, amount, ignorePatternSubstitutions,
+                    budget, seeds,
+                    candidate -> {
+                        seeds.report(candidate.trace());
+                        return listener.accept(candidate);
+                    }
+            );
+            if (trial != null) {
+                return trial;
+            }
         }
-        Outcome outcome = plan(network, activeSelection, reduced, reduced, amount,
+        Outcome outcome = plan(
+                network, activeSelection, reduced, reduced, amount,
                 cyclePlanningEnabled, ignorePatternSubstitutions, budget, new CycleFailureCache(cycleSolver),
-                externalDemandPlanner, seeds, false);
+                externalDemandPlanner, seeds, false
+        );
         seeds.report(outcome.trace());
         return outcome;
     }
@@ -362,10 +411,14 @@ public final class ComponentPlanner {
                         ? CycleExecutionDisposition.NOT_REQUIRED : CycleExecutionDisposition.BLOCKED;
                 Map<AEKey, PlannerAmount> stockReservations = existingComponentReservations(
                         exactRequiredOutputs, acyclic.state(), attributedCycleReservations);
-                if (NEConfig.ecoPlanningStageDebug) LOGGER.debug("[ECO-CYCLE] begin component={} members={} patterns={} requiredOutputs={} "
-                                + "cyclePlanningEnabled={} stockReservations={}",
-                        cycle.componentId(), cycle.members().size(), cycle.patterns().size(), exactRequiredOutputs,
-                        cyclePlanningEnabled, stockReservations);
+                if (NEConfig.ecoPlanningStageDebug) {
+                    LOGGER.debug(
+                            "[ECO-CYCLE] begin component={} members={} patterns={} requiredOutputs={} "
+                                            + "cyclePlanningEnabled={} stockReservations={}",
+                            cycle.componentId(), cycle.members().size(), cycle.patterns().size(), exactRequiredOutputs,
+                            cyclePlanningEnabled, stockReservations
+                    );
+                }
                 if (exactRequiredOutputs.isEmpty()) {
                     cycleStatus = CyclePlanningStatus.NOT_REQUIRED;
                 } else if (!cyclePlanningEnabled) {
@@ -391,11 +444,15 @@ public final class ComponentPlanner {
                         cycleStatus = CyclePlanningStatus.of(cycleResult.status());
                         diagnostic = cycleResult.summary();
                         if (cycleResult.status() == CycleSolveStatus.SUCCESS) {
-                            if (NEConfig.ecoPlanningStageDebug) LOGGER.debug("[ECO-CYCLE] solve component={} status={} firings={} seed={} "
-                                            + "externalDemand={} shortfall={} metrics={}",
-                                    cycle.componentId(), cycleResult.status(), cycleResult.plannerTotalFirings(),
-                                    cycleResult.exactRequiredSeed(), cycleResult.exactExternalDemand(),
-                                    cycleResult.exactSeedShortfall(), cycleResult.metrics());
+                            if (NEConfig.ecoPlanningStageDebug) {
+                                LOGGER.debug(
+                                        "[ECO-CYCLE] solve component={} status={} firings={} seed={} "
+                                                        + "externalDemand={} shortfall={} metrics={}",
+                                        cycle.componentId(), cycleResult.status(), cycleResult.plannerTotalFirings(),
+                                        cycleResult.exactRequiredSeed(), cycleResult.exactExternalDemand(),
+                                        cycleResult.exactSeedShortfall(), cycleResult.metrics()
+                                );
+                            }
                         } else if (NEConfig.ecoPlanningStageDebug) {
                             LOGGER.warn("[ECO-CYCLE] solve component={} status={} targets={} stock={} "
                                             + "seed={} externalDemand={} shortfall={} diagnostics={}",
@@ -488,16 +545,22 @@ public final class ComponentPlanner {
                         }
                         if (!external.solved()) {
                             if (NEConfig.ecoPlanningStageDebug) {
-                                LOGGER.warn("[ECO-CYCLE] external demand failed component={} status={} "
-                                                + "missingLeaves={} diagnostic={}",
+                                LOGGER.warn(
+                                        "[ECO-CYCLE] external demand failed component={} status={} "
+                                                        + "missingLeaves={} diagnostic={}",
                                         cycle.componentId(), external.status(), externalMissingItems,
-                                        external.diagnostic());
+                                        external.diagnostic()
+                                );
                             }
                         } else {
-                            if (NEConfig.ecoPlanningStageDebug) LOGGER.debug("[ECO-CYCLE] external demand solved component={} status={} "
-                                            + "delegated={} directReservations={}",
-                                    cycle.componentId(), external.status(), external.delegatedCycleDemands(),
-                                    external.directReservations());
+                            if (NEConfig.ecoPlanningStageDebug) {
+                                LOGGER.debug(
+                                        "[ECO-CYCLE] external demand solved component={} status={} "
+                                                        + "delegated={} directReservations={}",
+                                        cycle.componentId(), external.status(), external.delegatedCycleDemands(),
+                                        external.directReservations()
+                                );
+                            }
                         }
                         trace.addDiagnostic(new PlannerDiagnostic(externalDiagnosticCode(external.status()),
                                 external.diagnostic()));
@@ -637,15 +700,21 @@ public final class ComponentPlanner {
                 }
                 if (cycleStatus != CyclePlanningStatus.SOLVED && cycleStatus != CyclePlanningStatus.NOT_REQUIRED) {
                     if (NEConfig.ecoPlanningStageDebug) {
-                        LOGGER.warn("[ECO-CYCLE] final component={} status={} disposition={} requiredOutputs={} "
-                                        + "externalStatus={} missingLeaves={} diagnostic={}",
+                        LOGGER.warn(
+                                "[ECO-CYCLE] final component={} status={} disposition={} requiredOutputs={} "
+                                                + "externalStatus={} missingLeaves={} diagnostic={}",
                                 cycle.componentId(), cycleStatus, disposition, requiredOutputs,
-                                externalDemandStatus, externalMissingItems, diagnostic);
+                                externalDemandStatus, externalMissingItems, diagnostic
+                        );
                     }
                 } else {
-                    if (NEConfig.ecoPlanningStageDebug) LOGGER.debug("[ECO-CYCLE] final component={} status={} disposition={} requiredOutputs={} "
-                                    + "reservations={}",
-                            cycle.componentId(), cycleStatus, disposition, requiredOutputs, stockReservations);
+                    if (NEConfig.ecoPlanningStageDebug) {
+                        LOGGER.debug(
+                                "[ECO-CYCLE] final component={} status={} disposition={} requiredOutputs={} "
+                                                + "reservations={}",
+                                cycle.componentId(), cycleStatus, disposition, requiredOutputs, stockReservations
+                        );
+                    }
                 }
                 cycleDiagnostics.add(diagnostic(cycle, cycleInventory, cycleResult, trace));
                 ECOPlanningStageLogger.finish("cycle_calculation[" + cycle.componentId() + "]", cycleStartedNanos,
@@ -673,13 +742,7 @@ public final class ComponentPlanner {
         }
 
         PlanningStatus status = routeStatus(acyclic, amountUnrepresentable, unresolvedCycle, componentResults);
-        validateProvenanceCoverage(
-                network,
-                acyclic.state(),
-                provenance,
-                componentResults,
-                trace
-        );
+        validateProvenanceCoverage(network, acyclic.state(), provenance, componentResults, trace);
 
         return new Outcome(status, acyclic.state(), trace, cycleDiagnostics,
                 componentResults, activeCondensation.executionOrder().stream()
@@ -819,8 +882,10 @@ public final class ComponentPlanner {
                     .collect(java.util.stream.Collectors.toSet());
             long acyclicStartedNanos = ECOPlanningStageLogger.start();
             try {
-                attempt = acyclicSolver.solve(network, snapshot, amount,
-                        activeSelection.choices(), cycleOwnedPatterns, ignorePatternSubstitutions, cancellation);
+                attempt = acyclicSolver.solve(
+                        network, snapshot, amount,
+                        activeSelection.choices(), cycleOwnedPatterns, ignorePatternSubstitutions, cancellation
+                );
                 ECOPlanningStageLogger.finish("non_cycle_calculation", acyclicStartedNanos,
                         attempt.status() == PlanningStatus.SUCCESS,
                         ECOPlanningStageLogger.resultReason(attempt.status(), attempt.trace()));
@@ -830,7 +895,9 @@ public final class ComponentPlanner {
                 throw e;
             }
             if (network.materialRoute() || attempt.cyclicRouteChoices().isEmpty()
-                    || !classifiedRoutes.add(attempt.cyclicRouteChoices())) break;
+                    || !classifiedRoutes.add(attempt.cyclicRouteChoices())) {
+                break;
+            }
             // Numeric fallback may introduce a multi-recipe SCC. Reclassify the exact attempted route
             // and restart from the untouched inventory; do not hand it back to the native DAG planner.
             var universe = new cn.dancingsnow.neoecoae.crafting.planner.graph.CraftingGraphBuilder()
@@ -898,33 +965,63 @@ public final class ComponentPlanner {
             == CycleSolveDiagnostic.Code.FULL_ORDER_MATERIAL_DEFICIT);
     }
 
-    public Outcome planWithRouteFallback(CompiledNetwork network, CondensationGraph universe,
-                        ActiveRouteSelector.Selection activeSelection,
-                        PlannerInventorySnapshot snapshot, long amount, boolean cyclePlanningEnabled,
-                        boolean ignorePatternSubstitutions, ECOCancellation cancellation,
-                        @Nullable CandidateListener listener, boolean improvePublishedRoute) throws InterruptedException {
-        return planWithRouteFallback(network, universe, activeSelection, snapshot, amount,
-            cyclePlanningEnabled, ignorePatternSubstitutions, cancellation, listener, improvePublishedRoute, false);
+    public Outcome planWithRouteFallback(
+            CompiledNetwork network,
+            CondensationGraph universe,
+            ActiveRouteSelector.Selection activeSelection,
+            PlannerInventorySnapshot snapshot,
+            long amount,
+            boolean cyclePlanningEnabled,
+            boolean ignorePatternSubstitutions,
+            ECOCancellation cancellation,
+            @Nullable CandidateListener listener,
+            boolean improvePublishedRoute
+    ) throws InterruptedException {
+        return planWithRouteFallback(
+                network, universe, activeSelection, snapshot, amount,
+                cyclePlanningEnabled, ignorePatternSubstitutions, cancellation, listener, improvePublishedRoute, false
+        );
     }
 
     /** Preserve supplied producer choices; recover unavailable combinations independently of cycle support. */
-    public Outcome planWithRouteFallback(CompiledNetwork network, CondensationGraph universe,
-                        ActiveRouteSelector.Selection activeSelection,
-                        PlannerInventorySnapshot snapshot, long amount, boolean cyclePlanningEnabled,
-                        boolean ignorePatternSubstitutions, ECOCancellation cancellation,
-                        @Nullable CandidateListener listener, boolean improvePublishedRoute, boolean captureQuantityProof)
+    public Outcome planWithRouteFallback(
+            CompiledNetwork network,
+            CondensationGraph universe,
+            ActiveRouteSelector.Selection activeSelection,
+            PlannerInventorySnapshot snapshot,
+            long amount,
+            boolean cyclePlanningEnabled,
+            boolean ignorePatternSubstitutions,
+            ECOCancellation cancellation,
+            @Nullable CandidateListener listener,
+            boolean improvePublishedRoute,
+            boolean captureQuantityProof
+    )
             throws InterruptedException {
-        return planWithRouteFallback(network, universe, activeSelection, snapshot, amount, cyclePlanningEnabled,
-            ignorePatternSubstitutions, cancellation, listener, improvePublishedRoute, captureQuantityProof,
-            listener == null ? RouteTarget.AE2_LONG : RouteTarget.AE2_OR_EXACT);
+        return planWithRouteFallback(
+                network, universe, activeSelection, snapshot, amount, cyclePlanningEnabled,
+                ignorePatternSubstitutions, cancellation, listener, improvePublishedRoute, captureQuantityProof,
+                listener == null ? RouteTarget.AE2_LONG : RouteTarget.AE2_OR_EXACT
+        );
     }
 
-    public Outcome planWithRouteFallback(CompiledNetwork network, CondensationGraph universe,
-                        ActiveRouteSelector.Selection activeSelection, PlannerInventorySnapshot snapshot, long amount,
-                        boolean cyclePlanningEnabled, boolean ignorePatternSubstitutions, ECOCancellation cancellation,
-                        @Nullable CandidateListener listener, boolean improvePublishedRoute, boolean captureQuantityProof,
-                        RouteTarget target) throws InterruptedException {
-        var budget = cancellation instanceof ECOPlanningBudget existing ? existing : new ECOPlanningBudget(cancellation);
+    public Outcome planWithRouteFallback(
+            CompiledNetwork network,
+            CondensationGraph universe,
+            ActiveRouteSelector.Selection activeSelection,
+            PlannerInventorySnapshot snapshot,
+            long amount,
+            boolean cyclePlanningEnabled,
+            boolean ignorePatternSubstitutions,
+            ECOCancellation cancellation,
+            @Nullable CandidateListener listener,
+            boolean improvePublishedRoute,
+            boolean captureQuantityProof,
+            RouteTarget target
+    ) throws InterruptedException {
+        var budget = cancellation instanceof ECOPlanningBudget existing
+                ? existing
+                : new ECOPlanningBudget(cancellation);
         // Seeds of self-growing cycles are structural: route choice must not decide whether they survive. Every
         // route and joint model below plans with the stock without them; planned cycles borrow them back.
         SeedFloors seeds = seedFloors(network, universe.cycles(), snapshot, cyclePlanningEnabled, budget);
@@ -935,9 +1032,11 @@ public final class ComponentPlanner {
             return listener.accept(report);
         };
         var reduced = seeds.reduce(snapshot);
-        Outcome outcome = planWithRouteFallback(network, universe, activeSelection, reduced,
+        Outcome outcome = planWithRouteFallback(
+                network, universe, activeSelection, reduced,
                 reduced, snapshot, amount, cyclePlanningEnabled, ignorePatternSubstitutions,
-                budget, seeds, reporting, improvePublishedRoute, captureQuantityProof, target);
+                budget, seeds, reporting, improvePublishedRoute, captureQuantityProof, target
+        );
         seeds.report(outcome.trace());
         return outcome;
     }
@@ -947,12 +1046,23 @@ public final class ComponentPlanner {
      * optimistic-quantity proofs must see the seeds, because a planned cycle may borrow them as working stock, and
      * a proof over less stock than the planner may use would declare feasible orders impossible.
      */
-    private Outcome planWithRouteFallback(CompiledNetwork network, CondensationGraph universe,
-                        ActiveRouteSelector.Selection activeSelection, PlannerInventorySnapshot inventory,
-                        PlannerInventorySnapshot snapshot, PlannerInventorySnapshot owned, long amount,
-                        boolean cyclePlanningEnabled, boolean ignorePatternSubstitutions, ECOPlanningBudget cancellation,
-                        SeedFloors seeds, @Nullable CandidateListener listener, boolean improvePublishedRoute,
-                        boolean captureQuantityProof, RouteTarget target)
+    private Outcome planWithRouteFallback(
+            CompiledNetwork network,
+            CondensationGraph universe,
+            ActiveRouteSelector.Selection activeSelection,
+            PlannerInventorySnapshot inventory,
+            PlannerInventorySnapshot snapshot,
+            PlannerInventorySnapshot owned,
+            long amount,
+            boolean cyclePlanningEnabled,
+            boolean ignorePatternSubstitutions,
+            ECOPlanningBudget cancellation,
+            SeedFloors seeds,
+            @Nullable CandidateListener listener,
+            boolean improvePublishedRoute,
+            boolean captureQuantityProof,
+            RouteTarget target
+    )
             throws InterruptedException {
         // Compare the potential tableau size with the cost of walking the entire supply graph.
         // Only a proof over ALL producers and the original stock can make cycle work diagnostic-only.
@@ -966,14 +1076,20 @@ public final class ComponentPlanner {
         // accept a route that omitted co-product ordering constraints.
         if (cyclePlanningEnabled && listener != null && earlyBound == null
                 && hasJointCycle(network, activeSelection)) {
-            var trial = tryMaterialRoute(network, activeSelection, snapshot, amount, ignorePatternSubstitutions,
-                cancellation, seeds, listener);
-            if (trial != null) return trial;
+            var trial = tryMaterialRoute(
+                    network, activeSelection, snapshot, amount, ignorePatternSubstitutions,
+                    cancellation, seeds, listener
+            );
+            if (trial != null) {
+                return trial;
+            }
         }
         // Still expand the preferred route at the requested amount for startup seeds and missing leaves.
         // The ordinary route follows AE's producer order. Optional optimization begins only after it can publish.
-        CycleFailureCache failures = new CycleFailureCache(earlyBound == null ? cycleSolver
-            : (request, check) -> solveForShortageReport(request, check, proofCost));
+        CycleFailureCache failures = new CycleFailureCache(
+                earlyBound == null ? cycleSolver
+                    : (request, check) -> solveForShortageReport(request, check, proofCost)
+        );
         ExternalDemandPlanner externalDemandPlanner = new ExternalDemandPlanner(acyclicSolver);
         Outcome preferred = plan(network, activeSelection, inventory, snapshot, amount, cyclePlanningEnabled,
             ignorePatternSubstitutions, cancellation, failures, externalDemandPlanner, seeds, false);
@@ -982,12 +1098,18 @@ public final class ComponentPlanner {
             Set<AEKey> shortages = new LinkedHashSet<>();
             for (CycleComponent cycle : universe.cycles()) {
                 for (var floor : seeds.within(cycle)) {
-                    if (floor.reserved().compareTo(floor.minimum()) < 0) continue;
+                    if (floor.reserved().compareTo(floor.minimum()) < 0) {
+                        continue;
+                    }
                     for (AEKey member : floor.members()) {
-                        if (preferred.state().missing.get(member).signum() > 0) shortages.add(member);
+                        if (preferred.state().missing.get(member).signum() > 0) {
+                            shortages.add(member);
+                        }
                     }
                 }
-                if (java.util.Collections.disjoint(cycle.members(), shortages)) continue;
+                if (java.util.Collections.disjoint(cycle.members(), shortages)) {
+                    continue;
+                }
                 for (AEKey member : cycle.members()) {
                     var candidates = network.fastProducersOf(member);
                     for (int index = 0; index < candidates.size(); index++) {
@@ -1004,21 +1126,37 @@ public final class ComponentPlanner {
                 try {
                     var selection = activeRouteSelector.selectWithChoices(universe.source(), choices, cancellation);
                     if (!selection.cyclicComponents().isEmpty()) {
-                        var alternative = plan(network, selection, inventory, snapshot, amount, true,
-                            ignorePatternSubstitutions, cancellation, failures, externalDemandPlanner, seeds, false);
+                        var alternative = plan(
+                                network, selection, inventory, snapshot, amount, true,
+                                ignorePatternSubstitutions, cancellation, failures, externalDemandPlanner, seeds,
+                                false
+                        );
                         Set<AEKey> recovered = new LinkedHashSet<>();
                         Set<AEKey> stillMissing = new LinkedHashSet<>();
                         for (AEKey key : shortages) {
-                            if (alternative.state().missing.get(key).signum() > 0) stillMissing.add(key);
-                            else if (alternative.components().stream().anyMatch(component -> component.cycleStatus() == CyclePlanningStatus.SOLVED
-                                    && component.plannerRequiredOutputs().containsKey(key))) recovered.add(key);
-                            else if (alternative.components().stream().anyMatch(component -> component.cycleStatus() == CyclePlanningStatus.INSUFFICIENT_EXTERNAL_INPUT
-                                    && component.plannerRequiredOutputs().containsKey(key) && !component.externalMissingItems().isEmpty()
-                                    && component.externalMissingItems().keySet().stream().allMatch(leaf -> alternative.state().missing.get(leaf).signum() > 0))) stillMissing.add(key);
+                            if (alternative.state().missing.get(key).signum() > 0) {
+                                stillMissing.add(key);
+                            } else if (alternative.components().stream().anyMatch(component ->
+                                    component.cycleStatus() == CyclePlanningStatus.SOLVED
+                                    && component.plannerRequiredOutputs().containsKey(key))) {
+                                recovered.add(key);
+                            } else if (alternative.components().stream().anyMatch(component ->
+                                    component.cycleStatus() == CyclePlanningStatus.INSUFFICIENT_EXTERNAL_INPUT
+                                    && component.plannerRequiredOutputs().containsKey(key)
+                                    && !component.externalMissingItems().isEmpty()
+                                    && component.externalMissingItems().keySet().stream()
+                                            .allMatch(leaf -> alternative.state().missing.get(leaf).signum() > 0))) {
+                                stillMissing.add(key);
+                            }
                         }
-                        boolean adopt = !recovered.isEmpty() && recovered.size() + stillMissing.size() == shortages.size();
-                        if (ECOPlanningStageLogger.isEnabled()) ECOPlanningStageLogger.finish("seeded_route_recovery", started, adopt,
-                            "targets=" + shortages + " recovered=" + recovered + " stillMissing=" + stillMissing);
+                        boolean adopt = !recovered.isEmpty()
+                                && recovered.size() + stillMissing.size() == shortages.size();
+                        if (ECOPlanningStageLogger.isEnabled()) {
+                            ECOPlanningStageLogger.finish(
+                                    "seeded_route_recovery", started, adopt,
+                                    "targets=" + shortages + " recovered=" + recovered + " stillMissing=" + stillMissing
+                            );
+                        }
                         if (adopt) {
                             preferred = alternative;
                             activeSelection = selection;
@@ -1030,13 +1168,17 @@ public final class ComponentPlanner {
             }
         }
         boolean executable = offerCandidate(preferred, listener);
-        if (!executable && earlyBound != null) reportQuantityBound(preferred, supply, earlyBound, amount);
+        if (!executable && earlyBound != null) {
+            reportQuantityBound(preferred, supply, earlyBound, amount);
+        }
         // The full preferred walk owns the material table even when it cannot execute. Speculative route
         // probes below may stop at their first failure and must never be offered as complete shortage reports.
         if (!preferred.completeCandidate() && improvePublishedRoute && listener != null && preferred.hasMaterialReport()) {
             listener.accept(preferred);
         }
-        if ((!executable && earlyBound != null) || preferred.state().orderedProducerShortage) return preferred;
+        if ((!executable && earlyBound != null) || preferred.state().orderedProducerShortage) {
+            return preferred;
+        }
         if (executable && (preferred.cycles().isEmpty() || !improvePublishedRoute || !network.multiplePaths())) {
             return preferred;
         }
@@ -1054,7 +1196,13 @@ public final class ComponentPlanner {
             }
             if (!executable && supply == null) {
                 supply = RouteQuantityProof.prepareBounded(network, owned, cancellation);
-                var bound = supply == null ? null : supply.insufficientOutput(amount, Map.of(), Set.of(), cancellation, captureQuantityProof);
+                var bound = supply == null ? null : supply.insufficientOutput(
+                        amount,
+                        Map.of(),
+                        Set.of(),
+                        cancellation,
+                        captureQuantityProof
+                );
                 if (bound != null) {
                     reportQuantityBound(preferred, supply, bound, amount);
                     return preferred;
@@ -1064,10 +1212,16 @@ public final class ComponentPlanner {
                 && !preferred.state().bytes.fitsLong();
             if (!executable || checkBytes) {
                 long proofStarted = ECOPlanningStageLogger.start();
-                var proof = MaterialBalanceProof.assess(network, snapshot, amount, seeds.shortfallTargets(),
-                    ignorePatternSubstitutions, checkBytes ? universe : null, owned, cancellation);
-                if (checkBytes) ECOPlanningStageLogger.finish("all_route_bytes", proofStarted, proof.excludesAe2Long(),
-                    proof.reason() + " lowerBound=" + proof.byteLowerBound() + " target=" + target);
+                var proof = MaterialBalanceProof.assess(
+                        network, snapshot, amount, seeds.shortfallTargets(),
+                        ignorePatternSubstitutions, checkBytes ? universe : null, owned, cancellation
+                );
+                if (checkBytes) {
+                    ECOPlanningStageLogger.finish(
+                            "all_route_bytes", proofStarted, proof.excludesAe2Long(),
+                            proof.reason() + " lowerBound=" + proof.byteLowerBound() + " target=" + target
+                    );
+                }
                 if (!executable && proof.materialInfeasible()) {
                     preferred.trace().addDiagnostic(new PlannerDiagnostic(
                         PlannerDiagnostic.Code.MATERIAL_BALANCE_INFEASIBLE,
@@ -1079,11 +1233,13 @@ public final class ComponentPlanner {
                 }
                 if (proof.excludesAe2Long()) {
                     minimumFirings = proof.byteLowerBound();
-                    byteProof = new PlannerDiagnostic(PlannerDiagnostic.Code.ALL_ROUTES_EXCEED_AE2_BYTES,
-                        "Every materially executable route needs at least " + proof.byteLowerBound()
-                            + " AE2 plan bytes (maximum " + Long.MAX_VALUE + "); "
-                            + (target == RouteTarget.AE2_LONG ? "no alternative AE2 route can fit"
-                                : "ECO exact routes are still eligible"));
+                    byteProof = new PlannerDiagnostic(
+                            PlannerDiagnostic.Code.ALL_ROUTES_EXCEED_AE2_BYTES,
+                            "Every materially executable route needs at least " + proof.byteLowerBound()
+                                + " AE2 plan bytes (maximum " + Long.MAX_VALUE + "); "
+                                + (target == RouteTarget.AE2_LONG ? "no alternative AE2 route can fit"
+                                    : "ECO exact routes are still eligible")
+                    );
                     if (target == RouteTarget.AE2_LONG || executable && atFiringMinimum(preferred, minimumFirings)) {
                         preferred.trace().addDiagnostic(byteProof);
                         return preferred;
@@ -1101,14 +1257,21 @@ public final class ComponentPlanner {
             }
             Outcome result = preferred;
             if (!executable || improvePublishedRoute && !atFiringMinimum(preferred, minimumFirings)) {
-                result = searchAlternativeRoutes(network, universe, activeSelection, inventory, snapshot, amount,
-                    cyclePlanningEnabled, ignorePatternSubstitutions, cancellation, failures, preferred,
-                    externalDemandPlanner, supply, seeds, listener, improvePublishedRoute, executable, minimumFirings);
+                result = searchAlternativeRoutes(
+                        network, universe, activeSelection, inventory, snapshot, amount,
+                        cyclePlanningEnabled, ignorePatternSubstitutions, cancellation, failures, preferred,
+                        externalDemandPlanner, supply, seeds, listener, improvePublishedRoute, executable,
+                        minimumFirings
+                );
             }
-            if (byteProof != null) result.trace().addDiagnostic(byteProof);
+            if (byteProof != null) {
+                result.trace().addDiagnostic(byteProof);
+            }
             return result;
         } catch (cn.dancingsnow.neoecoae.crafting.planner.ECOPlanningBudget.Exhausted exhausted) {
-            if (byteProof != null) preferred.trace().addDiagnostic(byteProof);
+            if (byteProof != null) {
+                preferred.trace().addDiagnostic(byteProof);
+            }
             // The interrupted alternative is speculative. The completed route still owns a valid
             // material report and cycle diagnostics; never replace those with an empty shell.
             preferred.trace().addDiagnostic(new PlannerDiagnostic(PlannerDiagnostic.Code.ROUTE_SEARCH_BUDGET_EXHAUSTED,
@@ -1118,14 +1281,26 @@ public final class ComponentPlanner {
         }
     }
 
-    private Outcome searchAlternativeRoutes(CompiledNetwork network, CondensationGraph universe,
-                        ActiveRouteSelector.Selection activeSelection, PlannerInventorySnapshot inventory,
-                        PlannerInventorySnapshot snapshot, long amount, boolean cyclePlanningEnabled,
-                        boolean ignorePatternSubstitutions,
-                        ECOCancellation cancellation, CycleFailureCache failures, Outcome preferred,
-                        ExternalDemandPlanner externalDemandPlanner, RouteQuantityProof.Prepared supply,
-                        SeedFloors seeds, @Nullable CandidateListener listener, boolean improvePublishedRoute,
-                        boolean executable, @Nullable PlannerAmount minimumFirings)
+    private Outcome searchAlternativeRoutes(
+            CompiledNetwork network,
+            CondensationGraph universe,
+            ActiveRouteSelector.Selection activeSelection,
+            PlannerInventorySnapshot inventory,
+            PlannerInventorySnapshot snapshot,
+            long amount,
+            boolean cyclePlanningEnabled,
+            boolean ignorePatternSubstitutions,
+            ECOCancellation cancellation,
+            CycleFailureCache failures,
+            Outcome preferred,
+            ExternalDemandPlanner externalDemandPlanner,
+            RouteQuantityProof.Prepared supply,
+            SeedFloors seeds,
+            @Nullable CandidateListener listener,
+            boolean improvePublishedRoute,
+            boolean executable,
+            @Nullable PlannerAmount minimumFirings
+    )
             throws InterruptedException {
         ECOPlanningBudget sessionBudget = (ECOPlanningBudget) cancellation;
         // Only a validated executable incumbent starts the short optimization window.
@@ -1198,7 +1373,9 @@ public final class ComponentPlanner {
                     success = true;
                     best = alternative;
                     resultTrace = alternative.trace();
-                    if (!improvePublishedRoute || atFiringMinimum(alternative, minimumFirings)) return alternative;
+                    if (!improvePublishedRoute || atFiringMinimum(alternative, minimumFirings)) {
+                        return alternative;
+                    }
                     // Recovery found an executable route. Stop using its small allowance before optimizing it.
                     cancellation = sessionBudget;
                 }
@@ -1234,21 +1411,30 @@ public final class ComponentPlanner {
         var graph = selection.condensation().source();
         return selection.cyclicComponents().stream().flatMap(c -> c.members().stream())
             .anyMatch(key -> network.materialAlternatives().containsKey(key)
-                || graph.outgoing(key).stream().anyMatch(edge -> CycleStructure.kind(edge) == CycleStructure.EdgeKind.ORDERING));
+                || graph.outgoing(key).stream()
+                        .anyMatch(edge -> CycleStructure.kind(edge) == CycleStructure.EdgeKind.ORDERING));
     }
 
-    private static CompiledNetwork materialNetwork(CompiledNetwork network, ActiveRouteSelector.Selection original,
-            PlannerInventorySnapshot snapshot, ECOCancellation budget) throws InterruptedException {
+    private static CompiledNetwork materialNetwork(
+            CompiledNetwork network,
+            ActiveRouteSelector.Selection original,
+            PlannerInventorySnapshot snapshot,
+            ECOCancellation budget
+    ) throws InterruptedException {
         // Keep the requested product (an additional amount) and all finite producers.
         // Only this attempt treats inexhaustible inputs as terminal leaves.
         var producers = new LinkedHashMap<>(network.producers());
         for (var key : snapshot.unboundedKeys()) {
-            if (!key.equals(network.goal()) && producers.containsKey(key)) producers.put(key, List.of());
+            if (!key.equals(network.goal()) && producers.containsKey(key)) {
+                producers.put(key, List.of());
+            }
         }
         // Offer secondary views inside affected components and their optional upstream chains. They share
         // the compiled physical pattern, full outputs and one firing ledger.
         Set<AEKey> trialKeys = new LinkedHashSet<>();
-        for (var cycle : original.cyclicComponents()) trialKeys.addAll(cycle.members());
+        for (var cycle : original.cyclicComponents()) {
+            trialKeys.addAll(cycle.members());
+        }
         int id = network.reachablePatternCount();
         int edges = network.edgeCount();
         for (var entry : network.materialAlternatives().entrySet()) {
@@ -1259,7 +1445,9 @@ public final class ComponentPlanner {
                 producers.put(key, snapshot.isUnbounded(key) ? List.of() : entry.getValue());
                 continue;
             }
-            if (!trialKeys.contains(key) || (snapshot.isUnbounded(key) && !key.equals(network.goal()))) continue;
+            if (!trialKeys.contains(key) || (snapshot.isUnbounded(key) && !key.equals(network.goal()))) {
+                continue;
+            }
             var ordered = new ArrayList<>(producers.get(key));
             ordered.addAll(0, entry.getValue());
             producers.put(key, ordered);
@@ -1267,12 +1455,16 @@ public final class ComponentPlanner {
         for (var views : List.copyOf(producers.values())) {
             budget.checkpoint();
             for (var source : views) {
-                if (!source.fastSupported() || source.outputs().size() < 2 || source.specialAnalysis().special()) continue;
+                if (!source.fastSupported() || source.outputs().size() < 2 || source.specialAnalysis().special()) {
+                    continue;
+                }
                 for (var output : SolveWorkspace.outputAmounts(source, PlannerAmount.ONE).entrySet()) {
                     var key = output.getKey();
                     if (!trialKeys.contains(key) || snapshot.isUnbounded(key)
                             || !producers.containsKey(key)
-                            || producers.get(key).stream().anyMatch(p -> p.details().equals(source.details()))) continue;
+                            || producers.get(key).stream().anyMatch(p -> p.details().equals(source.details()))) {
+                        continue;
+                    }
                     // A partial or equal return cannot supply additional units of its own input.
                     // Only suppress the synthetic view. Keep gross I/O and startup cost on the
                     // physical recipe, including any genuine net gain that requires a seed.
@@ -1282,25 +1474,42 @@ public final class ComponentPlanner {
                             consumed = consumed.add(input.amountPerPattern());
                         }
                     }
-                    if (output.getValue().compareTo(consumed) <= 0) continue;
+                    if (output.getValue().compareTo(consumed) <= 0) {
+                        continue;
+                    }
                     var extended = new ArrayList<>(producers.get(key));
-                    extended.add(new CompiledPattern(id++, source.details(), key, output.getValue(), source.inputs(),
-                        source.outputs(), true, source.unsupportedReason(), source.netGrowthValidated(),
-                        source.semantics(), source.specialAnalysis()));
+                    extended.add(
+                            new CompiledPattern(
+                                    id++, source.details(), key, output.getValue(), source.inputs(),
+                                    source.outputs(), true, source.unsupportedReason(), source.netGrowthValidated(),
+                                    source.semantics(), source.specialAnalysis()
+                            )
+                    );
                     producers.put(key, extended);
                     edges += source.inputs().size();
                 }
             }
         }
-        return new CompiledNetwork(network.goal(), producers, network.emittable(),
-            id, edges, Map.of(), false, true, Map.of());
+        return new CompiledNetwork(
+                network.goal(), producers, network.emittable(),
+                id, edges, Map.of(), false, true, Map.of()
+        );
     }
 
-    private @Nullable Outcome tryMaterialRoute(CompiledNetwork network, ActiveRouteSelector.Selection original,
-            PlannerInventorySnapshot snapshot, long amount, boolean ignorePatternSubstitutions,
-            ECOPlanningBudget parent, SeedFloors seeds, CandidateListener listener) throws InterruptedException {
-        var budget = parent.slice(Math.max(1L, NEConfig.ecoPlanningMaxWork / ALTERNATIVE_ROUTE_SHARE),
-            Math.max(1L, NEConfig.ecoPlanningMaxMillis) * 1_000_000L / ALTERNATIVE_ROUTE_SHARE);
+    private @Nullable Outcome tryMaterialRoute(
+            CompiledNetwork network,
+            ActiveRouteSelector.Selection original,
+            PlannerInventorySnapshot snapshot,
+            long amount,
+            boolean ignorePatternSubstitutions,
+            ECOPlanningBudget parent,
+            SeedFloors seeds,
+            CandidateListener listener
+    ) throws InterruptedException {
+        var budget = parent.slice(
+                Math.max(1L, NEConfig.ecoPlanningMaxWork / ALTERNATIVE_ROUTE_SHARE),
+                Math.max(1L, NEConfig.ecoPlanningMaxMillis) * 1_000_000L / ALTERNATIVE_ROUTE_SHARE
+        );
         long started = ECOPlanningStageLogger.start();
         try {
             var trial = materialNetwork(network, original, snapshot, budget);
@@ -1319,17 +1528,21 @@ public final class ComponentPlanner {
                     .filter(cycle -> seeds.within(cycle).isEmpty()).toList();
                 var extra = seedFloors(trial, uncovered, snapshot, true, budget);
                 var stock = extra.reduce(snapshot);
-                var result = plan(trial, selection, stock, stock, amount, true, ignorePatternSubstitutions,
-                    budget, failures, external, seeds.withAdditional(extra), true);
+                var result = plan(
+                        trial, selection, stock, stock, amount, true, ignorePatternSubstitutions,
+                        budget, failures, external, seeds.withAdditional(extra), true
+                );
                 extra.report(result.trace());
                 boolean accepted = offerCandidate(result, listener);
                 var choices = new LinkedHashMap<>(selection.choices());
                 if (accepted || result.completeCandidate() || result.state().orderedProducerShortage
                         || (maxRouteAttempts > 0 && attempts >= maxRouteAttempts)
                         || !resolver.advanceAfterFailure(trial, result.state(), choices)) {
-                    ECOPlanningStageLogger.finish("material_route", started, accepted,
-                        "attempts=" + attempts + " cycles=" + selection.cyclicComponents().size()
-                            + " status=" + result.status());
+                    ECOPlanningStageLogger.finish(
+                            "material_route", started, accepted,
+                            "attempts=" + attempts + " cycles=" + selection.cyclicComponents().size()
+                                + " status=" + result.status()
+                    );
                     return accepted ? result : null;
                 }
                 selection = activeRouteSelector.selectMaterialRoute(graph, choices, budget);
@@ -1355,18 +1568,31 @@ public final class ComponentPlanner {
             return cycleSolver.solve(request, budget.slice(200_000L, 50_000_000L));
         } catch (ECOPlanningBudget.Exhausted exhausted) {
             budget.checkpoint();
-            return CycleSolveResult.failure(CycleSolveStatus.UNKNOWN_BUDGET,
-                CycleSolveDiagnostic.Code.STATE_BUDGET_EXHAUSTED, "Cycle detail budget exhausted after proven order shortage");
+            return CycleSolveResult.failure(
+                    CycleSolveStatus.UNKNOWN_BUDGET,
+                    CycleSolveDiagnostic.Code.STATE_BUDGET_EXHAUSTED,
+                    "Cycle detail budget exhausted after proven order shortage"
+            );
         }
     }
 
-    private static void reportQuantityBound(Outcome preferred, RouteQuantityProof.Prepared supply,
-            PlannerAmount bound, long amount) {
-        if (supply.evidence() != null) preferred.trace().setQuantityBound(supply.evidence());
-        preferred.trace().addDiagnostic(new PlannerDiagnostic(PlannerDiagnostic.Code.ROUTE_QUANTITY_BOUND,
-            "Even optimistic supply across all producers yields at most " + bound
-                + " of the goal, below requested " + amount
-                + "; " + supply.explanation() + "; retaining the completed route's material report"));
+    private static void reportQuantityBound(
+            Outcome preferred,
+            RouteQuantityProof.Prepared supply,
+            PlannerAmount bound,
+            long amount
+    ) {
+        if (supply.evidence() != null) {
+            preferred.trace().setQuantityBound(supply.evidence());
+        }
+        preferred.trace().addDiagnostic(
+                new PlannerDiagnostic(
+                        PlannerDiagnostic.Code.ROUTE_QUANTITY_BOUND,
+                        "Even optimistic supply across all producers yields at most " + bound
+                            + " of the goal, below requested " + amount
+                            + "; " + supply.explanation() + "; retaining the completed route's material report"
+                )
+        );
     }
 
     private static boolean offerCandidate(Outcome candidate, @Nullable CandidateListener listener)
@@ -1468,8 +1694,13 @@ public final class ComponentPlanner {
         return result;
     }
 
-    public static Set<AEKey> delegatedCycleInputs(CompiledNetwork network, CondensationGraph condensation,
-                                            Map<AEKey, Integer> choices, CycleComponent consumer, Set<AEKey> inputs) {
+    public static Set<AEKey> delegatedCycleInputs(
+            CompiledNetwork network,
+            CondensationGraph condensation,
+            Map<AEKey, Integer> choices,
+            CycleComponent consumer,
+            Set<AEKey> inputs
+    ) {
         Set<AEKey> delegated = new ObjectOpenHashSet<>();
         inputs.forEach(key -> {
             CycleComponent supplier = cyclicSupplier(network, condensation, choices, key, consumer.componentId());
@@ -1480,7 +1711,10 @@ public final class ComponentPlanner {
         return delegated;
     }
 
-    public static Map<AEKey, PlannerAmount> mergeDemands(Map<AEKey, PlannerAmount> first, Map<AEKey, PlannerAmount> second) {
+    public static Map<AEKey, PlannerAmount> mergeDemands(
+            Map<AEKey, PlannerAmount> first,
+            Map<AEKey, PlannerAmount> second
+    ) {
         Map<AEKey, PlannerAmount> result = new LinkedHashMap<>(first);
         second.forEach((key, amount) -> result.merge(key, amount, PlannerAmount::add));
         return result;
@@ -1519,7 +1753,9 @@ public final class ComponentPlanner {
         }
         if (includeLocalSpecialProducers) {
             for (var localKey : state.selected.keySet()) {
-                if (structuralKeys.contains(localKey)) continue;
+                if (structuralKeys.contains(localKey)) {
+                    continue;
+                }
                 for (var local : state.selectedProducers(localKey)) {
                     if (state.patternTimes.getOrDefault(local.details(), PlannerAmount.ZERO).signum() > 0) {
                         result.add(local.details());
@@ -1569,8 +1805,11 @@ public final class ComponentPlanner {
     /**
      * Computes the inventory that must be owned before the cycle transaction starts.
      */
-    public static Map<AEKey, PlannerAmount> cycleInitialReservations(Map<AEKey, PlannerAmount> requiredOutputs,
-            Map<AEKey, PlannerAmount> startingStock, CycleSolveResult result) {
+    public static Map<AEKey, PlannerAmount> cycleInitialReservations(
+            Map<AEKey, PlannerAmount> requiredOutputs,
+            Map<AEKey, PlannerAmount> startingStock,
+            CycleSolveResult result
+    ) {
         Map<AEKey, PlannerAmount> reservations = new LinkedHashMap<>();
         result.exactRequiredSeed().forEach((key, amount) -> {
             PlannerAmount stockBacked = amount.min(startingStock.getOrDefault(key, PlannerAmount.ZERO));
@@ -1614,8 +1853,10 @@ public final class ComponentPlanner {
         return result;
     }
 
-    public static Map<AEKey, PlannerAmount> reservationRemainder(Map<AEKey, PlannerAmount> required,
-                                                Map<AEKey, PlannerAmount> alreadyOwned) {
+    public static Map<AEKey, PlannerAmount> reservationRemainder(
+            Map<AEKey, PlannerAmount> required,
+            Map<AEKey, PlannerAmount> alreadyOwned
+    ) {
         Map<AEKey, PlannerAmount> result = new LinkedHashMap<>();
         required.forEach((key, amount) -> {
             PlannerAmount remainder = amount
@@ -1725,8 +1966,12 @@ public final class ComponentPlanner {
         };
     }
 
-    private static CycleDiagnostic diagnostic(CycleComponent cycle, PlannerInventorySnapshot inventory,
-                                              CycleSolveResult cycleResult, ECOPlanTrace trace) {
+    private static CycleDiagnostic diagnostic(
+            CycleComponent cycle,
+            PlannerInventorySnapshot inventory,
+            CycleSolveResult cycleResult,
+            ECOPlanTrace trace
+    ) {
         Map<AEKey, PlannerAmount> exactNet = new LinkedHashMap<>();
         java.util.LinkedHashSet<AEKey> diagnosticKeys = new java.util.LinkedHashSet<>(cycle.members());
         for (var pattern : cycle.patterns()) {
@@ -1774,16 +2019,22 @@ public final class ComponentPlanner {
         long wideNet = exactNet.values().stream().filter(value -> !value.fitsLong()).count();
         long wideTotal = exactTotal.values().stream().filter(value -> !value.fitsLong()).count();
         if (wideNet + wideTotal > 0) {
-            trace.addDiagnostic(new PlannerDiagnostic(PlannerDiagnostic.Code.EXECUTION_AMOUNT_UNREPRESENTABLE,
-                "AE2 long range exceeded in component " + cycle.componentId()
-                    + " net outputs=" + wideNet + " total net outputs=" + wideTotal));
+            trace.addDiagnostic(
+                    new PlannerDiagnostic(
+                            PlannerDiagnostic.Code.EXECUTION_AMOUNT_UNREPRESENTABLE,
+                            "AE2 long range exceeded in component " + cycle.componentId()
+                                + " net outputs=" + wideNet + " total net outputs=" + wideTotal
+                    )
+            );
         }
-        return new CycleDiagnostic(new ArrayList<>(diagnosticKeys),
+        return new CycleDiagnostic(
+                new ArrayList<>(diagnosticKeys),
                 cycle.patterns().stream().map(p -> p.details()).toList(),
                 exactNet, exactTotal, available,
                 cycleResult == null ? cn.dancingsnow.neoecoae.crafting.planner.result.ExecutionCountKnowledge.UNKNOWN
                         : cycleResult.executionCountKnowledge(),
-                cycleResult == null ? CycleSolveStatus.NOT_IMPLEMENTED : cycleResult.status());
+                cycleResult == null ? CycleSolveStatus.NOT_IMPLEMENTED : cycleResult.status()
+        );
     }
 
     public static Map<AEKey, Long> representable(Map<AEKey, PlannerAmount> exact) {

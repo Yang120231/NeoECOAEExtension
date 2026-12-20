@@ -63,7 +63,9 @@ public final class SpecialPatternResolver {
         trial.state.unsupported.clear();
         try {
             trial.resolveOrderedProducers(key, null, requested);
-            for (var deficit : state.missing) trial.state.missing.add(deficit.getKey(), deficit.getValue());
+            for (var deficit : state.missing) {
+                trial.state.missing.add(deficit.getKey(), deficit.getValue());
+            }
             trial.state.unsupported.addAll(state.unsupported);
             commitOrdered(trial);
             return true;
@@ -74,8 +76,7 @@ public final class SpecialPatternResolver {
 
     private SpecialPatternResolver forkOrdered(Set<AEKey> path) {
         var trial =
-                new SpecialPatternResolver(
-                        network, state.forkOrderedTrial(), choices, cancellation);
+                new SpecialPatternResolver(network, state.forkOrderedTrial(), choices, cancellation);
         trial.orderedPath = path;
         trial.restoreReservations(reusableStock);
         return trial;
@@ -92,20 +93,28 @@ public final class SpecialPatternResolver {
         cancellation.checkpoint();
         var producers = network.fastProducersOf(key);
         if (producers.isEmpty()) {
-            if (!network.producersOf(key).isEmpty()) throw new UnresolvedOrderedRoute();
+            if (!network.producersOf(key).isEmpty()) {
+                throw new UnresolvedOrderedRoute();
+            }
             return requested;
         }
-        if (orderedPath.size() >= 256 || !orderedPath.add(key)) throw new UnresolvedOrderedRoute();
+        if (orderedPath.size() >= 256 || !orderedPath.add(key)) {
+            throw new UnresolvedOrderedRoute();
+        }
         try {
             if (producers.size() == 1) {
                 CompiledPattern pattern = producers.get(0);
                 return fireOrdered(pattern, demand, requested, requested.ceilDiv(pattern.outputPerPattern()))
                     ? PlannerAmount.ZERO : requested;
             }
-            if (probeInitialStock != null) throw new UnresolvedOrderedRoute();
+            if (probeInitialStock != null) {
+                throw new UnresolvedOrderedRoute();
+            }
             PlannerAmount remaining = requested;
             for (CompiledPattern pattern : producers) {
-                if (remaining.isZero()) break;
+                if (remaining.isZero()) {
+                    break;
+                }
                 var trace = ECOPlanningStageLogger.isEnabled() ? new OrderedTrace(pattern) : null;
                 if (canBatchOrdered(pattern, trace)) {
                     PlannerAmount limit = remaining.ceilDiv(pattern.outputPerPattern());
@@ -119,8 +128,9 @@ public final class SpecialPatternResolver {
                     for (limit = limit.subtract(PlannerAmount.ONE); accepted.compareTo(limit) < 0;) {
                         PlannerAmount count = accepted.add(limit).add(PlannerAmount.ONE).shiftRight(1);
                         var probe = probeOrdered(pattern, demand, remaining, count);
-                        if (probe == null) limit = count.subtract(PlannerAmount.ONE);
-                        else {
+                        if (probe == null) {
+                            limit = count.subtract(PlannerAmount.ONE);
+                        } else {
                             accepted = count;
                             best = probe;
                         }
@@ -132,22 +142,32 @@ public final class SpecialPatternResolver {
                 } else {
                     var beforeBatch = remaining;
                     remaining = commitStockBackedPrefix(pattern, demand, remaining);
-                    if (trace != null && remaining.compareTo(beforeBatch) < 0) trace.report("stock_batch", remaining, state);
-                    if (remaining.isZero()) return remaining;
+                    if (trace != null && remaining.compareTo(beforeBatch) < 0) {
+                        trace.report("stock_batch", remaining, state);
+                    }
+                    if (remaining.isZero()) {
+                        return remaining;
+                    }
                     boolean outer = orderedPath.size() == 1;
-                    if (trace != null && outer) trace.report("enter", remaining, state);
+                    if (trace != null && outer) {
+                        trace.report("enter", remaining, state);
+                    }
                     try {
                         while (remaining.signum() > 0) {
                             cancellation.checkpoint();
                             var probe = probeOrdered(pattern, demand, remaining, PlannerAmount.ONE, trace);
-                            if (probe == null) break;
+                            if (probe == null) {
+                                break;
+                            }
                             long started = trace == null ? 0 : System.nanoTime();
                             commitOrdered(probe);
                             remaining = remaining.subtract(remaining.min(pattern.outputPerPattern()));
                             if (trace != null) {
                                 trace.commitNanos += System.nanoTime() - started;
                                 trace.rounds++;
-                                if (System.nanoTime() - trace.lastReport >= 5_000_000_000L) trace.report("progress", remaining, state);
+                                if (System.nanoTime() - trace.lastReport >= 5_000_000_000L) {
+                                    trace.report("progress", remaining, state);
+                                }
                             }
                         }
                     } finally {
@@ -173,17 +193,24 @@ public final class SpecialPatternResolver {
         OrderedTrace(CompiledPattern producer) { this.producer = producer; }
 
         void report(String phase, PlannerAmount remaining, SolveState state) {
-            ECOPlanningStageLogger.statistics("ordered_single", started, "phase=" + phase + " output=" + producer.producedKey().getId()
-                + " compiledId=" + producer.id() + " type=" + producer.details().getClass().getSimpleName() + " reason=" + reason
-                + " remaining=" + remaining + " completed=" + rounds + " demandEntries=" + state.provenance.demandCount()
-                + " forkMs=" + forkNanos / 1_000_000L + " commitMs=" + commitNanos / 1_000_000L);
+            ECOPlanningStageLogger.statistics(
+                    "ordered_single", started,
+                    "phase=" + phase + " output=" + producer.producedKey().getId()
+                        + " compiledId=" + producer.id() + " type=" + producer.details().getClass().getSimpleName()
+                        + " reason=" + reason
+                        + " remaining=" + remaining + " completed=" + rounds
+                        + " demandEntries=" + state.provenance.demandCount()
+                        + " forkMs=" + forkNanos / 1_000_000L + " commitMs=" + commitNanos / 1_000_000L
+            );
             lastReport = System.nanoTime();
         }
     }
 
     private static boolean rejectBatch(OrderedTrace trace, String reason, CompiledPattern owner, AEKey input) {
-        if (trace != null) trace.reason = reason + " owner=" + owner.producedKey().getId() + " ownerCompiledId=" + owner.id()
-            + " input=" + input.getId();
+        if (trace != null) {
+            trace.reason = reason + " owner=" + owner.producedKey().getId() + " ownerCompiledId=" + owner.id()
+                + " input=" + input.getId();
+        }
         return false;
     }
 
@@ -199,49 +226,92 @@ public final class SpecialPatternResolver {
             var pattern = pending.removeFirst();
             var semantics = pattern.semantics();
             var requirements = pattern.specialAnalysis().requirements();
-            if (!requirements.isEmpty()) return rejectBatch(trace, "special_input", pattern, requirements.get(0).input().key());
-            if (!semantics.supported()) return rejectBatch(trace, "unsupported_semantics", pattern, pattern.producedKey());
-            if (semantics.executionRestriction() != PatternSemantics.ExecutionRestriction.NONE)
+            if (!requirements.isEmpty()) {
+                return rejectBatch(trace, "special_input", pattern, requirements.get(0).input().key());
+            }
+            if (!semantics.supported()) {
+                return rejectBatch(trace, "unsupported_semantics", pattern, pattern.producedKey());
+            }
+            if (semantics.executionRestriction() != PatternSemantics.ExecutionRestriction.NONE) {
                 return rejectBatch(trace, "execution_restriction", pattern, pattern.producedKey());
+            }
             for (GenericStack output : pattern.grossOutputs()) {
-                if (!output.what().equals(pattern.producedKey())) byproducts.add(output.what());
+                if (!output.what().equals(pattern.producedKey())) {
+                    byproducts.add(output.what());
+                }
             }
             for (CompiledInput input : pattern.inputs()) {
-                if (input.ignoresComponents()) return rejectBatch(trace, "fuzzy_input", pattern, input.key());
-                if (input.remainderKey() != null) return rejectBatch(trace, "remainder", pattern, input.key());
+                if (input.ignoresComponents()) {
+                    return rejectBatch(trace, "fuzzy_input", pattern, input.key());
+                }
+                if (input.remainderKey() != null) {
+                    return rejectBatch(trace, "remainder", pattern, input.key());
+                }
                 consumed.add(input.key());
-                if (network.emittable().contains(input.key()) || !visited.add(input.key())) continue;
+                if (network.emittable().contains(input.key()) || !visited.add(input.key())) {
+                    continue;
+                }
                 var producers = network.fastProducersOf(input.key());
-                if (producers.size() > 1) return rejectBatch(trace, "multiple_producers", pattern, input.key());
-                if (!producers.isEmpty()) pending.add(producers.get(0));
+                if (producers.size() > 1) {
+                    return rejectBatch(trace, "multiple_producers", pattern, input.key());
+                }
+                if (!producers.isEmpty()) {
+                    pending.add(producers.get(0));
+                }
             }
         }
-        if (Collections.disjoint(consumed, byproducts)) return true;
-        if (trace != null) for (AEKey key : byproducts) if (consumed.contains(key)) return rejectBatch(trace, "consumed_byproduct", producer, key);
+        if (Collections.disjoint(consumed, byproducts)) {
+            return true;
+        }
+        if (trace != null) {
+            for (AEKey key : byproducts) {
+                if (consumed.contains(key)) {
+                    return rejectBatch(trace, "consumed_byproduct", producer, key);
+                }
+            }
+        }
         return false;
     }
 
-    private SpecialPatternResolver probeOrdered(CompiledPattern pattern, MaterialDemand demand,
-            PlannerAmount requested, PlannerAmount firings) throws InterruptedException {
+    private SpecialPatternResolver probeOrdered(
+            CompiledPattern pattern,
+            MaterialDemand demand,
+            PlannerAmount requested,
+            PlannerAmount firings
+    ) throws InterruptedException {
         return probeOrdered(pattern, demand, requested, firings, null);
     }
 
-    private SpecialPatternResolver probeOrdered(CompiledPattern pattern, MaterialDemand demand,
-            PlannerAmount requested, PlannerAmount firings, OrderedTrace trace) throws InterruptedException {
+    private SpecialPatternResolver probeOrdered(
+            CompiledPattern pattern,
+            MaterialDemand demand,
+            PlannerAmount requested,
+            PlannerAmount firings,
+            OrderedTrace trace
+    ) throws InterruptedException {
         cancellation.checkpoint();
         long started = trace == null ? 0 : System.nanoTime();
         var trial = forkOrdered(orderedPath);
-        if (trace != null) trace.forkNanos += System.nanoTime() - started;
+        if (trace != null) {
+            trace.forkNanos += System.nanoTime() - started;
+        }
         return trial.fireOrdered(pattern, demand, requested, firings) ? trial : null;
     }
 
-    private PlannerAmount commitStockBackedPrefix(CompiledPattern pattern, MaterialDemand demand,
-            PlannerAmount remaining) throws InterruptedException {
+    private PlannerAmount commitStockBackedPrefix(
+            CompiledPattern pattern,
+            MaterialDemand demand,
+            PlannerAmount remaining
+    ) throws InterruptedException {
         var limit = remaining.ceilDiv(pattern.outputPerPattern());
         var two = PlannerAmount.of(2);
-        if (limit.compareTo(two) < 0) return remaining;
+        if (limit.compareTo(two) < 0) {
+            return remaining;
+        }
         var best = stockBackedTrial(pattern, demand, remaining, two);
-        if (best == null) return remaining;
+        if (best == null) {
+            return remaining;
+        }
         var accepted = two;
         if (limit.compareTo(two) > 0) {
             var full = stockBackedTrial(pattern, demand, remaining, limit);
@@ -253,8 +323,9 @@ public final class SpecialPatternResolver {
             while (accepted.compareTo(limit) < 0) {
                 var count = accepted.add(limit).add(PlannerAmount.ONE).shiftRight(1);
                 var trial = stockBackedTrial(pattern, demand, remaining, count);
-                if (trial == null) limit = count.subtract(PlannerAmount.ONE);
-                else {
+                if (trial == null) {
+                    limit = count.subtract(PlannerAmount.ONE);
+                } else {
                     best = trial;
                     accepted = count;
                 }
@@ -264,8 +335,12 @@ public final class SpecialPatternResolver {
         return remaining.subtract(remaining.min(accepted.multiply(pattern.outputPerPattern())));
     }
 
-    private SpecialPatternResolver stockBackedTrial(CompiledPattern pattern, MaterialDemand demand,
-            PlannerAmount requested, PlannerAmount firings) throws InterruptedException {
+    private SpecialPatternResolver stockBackedTrial(
+            CompiledPattern pattern,
+            MaterialDemand demand,
+            PlannerAmount requested,
+            PlannerAmount firings
+    ) throws InterruptedException {
         cancellation.checkpoint();
         var trial = forkOrdered(orderedPath);
         trial.probeInitialStock = state.stored;
@@ -276,34 +351,52 @@ public final class SpecialPatternResolver {
         }
     }
 
-    private boolean fireOrdered(CompiledPattern pattern, MaterialDemand demand,
-            PlannerAmount requested, PlannerAmount firings) throws InterruptedException {
+    private boolean fireOrdered(
+            CompiledPattern pattern,
+            MaterialDemand demand,
+            PlannerAmount requested,
+            PlannerAmount firings
+    ) throws InterruptedException {
         if (probeInitialStock != null) {
             if (pattern.specialAnalysis().special() || !pattern.semantics().supported()
-                    || pattern.semantics().executionRestriction() != PatternSemantics.ExecutionRestriction.NONE)
+                    || pattern.semantics().executionRestriction() != PatternSemantics.ExecutionRestriction.NONE) {
                 throw new UnresolvedOrderedRoute();
+            }
             for (GenericStack output : pattern.grossOutputs()) {
-                if (!output.what().equals(pattern.producedKey())) throw new UnresolvedOrderedRoute();
+                if (!output.what().equals(pattern.producedKey())) {
+                    throw new UnresolvedOrderedRoute();
+                }
             }
             for (CompiledInput input : pattern.inputs()) {
-                if (input.remainderKey() != null || orderedPath.contains(input.key()))
+                if (input.remainderKey() != null || orderedPath.contains(input.key())) {
                     throw new UnresolvedOrderedRoute();
+                }
             }
         }
         resolve(pattern, firings);
-        if (!state.unsupported.isEmpty()) throw new UnresolvedOrderedRoute();
-        if (!state.missing.isEmpty()) return false;
+        if (!state.unsupported.isEmpty()) {
+            throw new UnresolvedOrderedRoute();
+        }
+        if (!state.missing.isEmpty()) {
+            return false;
+        }
         for (int slot = 0; slot < pattern.inputs().size(); slot++) {
             cancellation.checkpoint();
             var input = pattern.inputs().get(slot);
-            if (pattern.specialAnalysis().excludesFromCycleGraph(input)) continue;
+            if (pattern.specialAnalysis().excludesFromCycleGraph(input)) {
+                continue;
+            }
             PlannerAmount required = SolveWorkspace.inputAmount(input, firings);
             var inputDemand = MaterialDemand.input(pattern.details(), slot, input.key(), required);
             state.provenance.register(inputDemand);
             state.bytes = state.bytes.add(PlannerAmount.stackBytes(required, input.key().getAmountPerByte()));
             resolveInput(pattern, inputDemand, input.source(), input.ignoresComponents());
-            if (!state.unsupported.isEmpty()) throw new UnresolvedOrderedRoute();
-            if (!state.missing.isEmpty()) return false;
+            if (!state.unsupported.isEmpty()) {
+                throw new UnresolvedOrderedRoute();
+            }
+            if (!state.missing.isEmpty()) {
+                return false;
+            }
         }
         AEKey key = pattern.producedKey();
         PlannerAmount supplied = requested.min(pattern.outputPerPattern().multiply(firings));
@@ -313,14 +406,24 @@ public final class SpecialPatternResolver {
         return true;
     }
 
-    private void creditOrdered(CompiledPattern pattern, MaterialDemand demand, PlannerAmount supplied, PlannerAmount firings) {
+    private void creditOrdered(
+            CompiledPattern pattern,
+            MaterialDemand demand,
+            PlannerAmount supplied,
+            PlannerAmount firings
+    ) {
         AEKey key = pattern.producedKey();
         var source = new MaterialSource.PatternOutput(pattern.details(), true);
-        if (demand == null) state.provenance.allocatePending(key, key, source, supplied);
-        else state.provenance.allocate(demand, key, source, supplied);
+        if (demand == null) {
+            state.provenance.allocatePending(key, key, source, supplied);
+        } else {
+            state.provenance.allocate(demand, key, source, supplied);
+        }
         recordFirings(pattern, firings);
-        AcyclicCraftingSolver.creditPatternOutputs(state, pattern, key, supplied,
-            SolveWorkspace.outputAmounts(pattern, firings));
+        AcyclicCraftingSolver.creditPatternOutputs(
+                state, pattern, key, supplied,
+                SolveWorkspace.outputAmounts(pattern, firings)
+        );
     }
 
     private static final class UnresolvedOrderedRoute extends RuntimeException {}
@@ -603,13 +706,19 @@ public final class SpecialPatternResolver {
     private void resolveSpecialKey(CompiledPattern owner, AEKey key, PlannerAmount requested,
             boolean ignoreComponents)
             throws InterruptedException {
-        if (requested.signum() <= 0) return;
+        if (requested.signum() <= 0) {
+            return;
+        }
         MaterialDemand demand = inputDemand(owner, key, requested);
         resolveInput(owner, demand, owner.inputs().get(demand.inputSlot()).source(), ignoreComponents);
     }
 
-    private void resolveInput(CompiledPattern owner, MaterialDemand demand, IPatternDetails.IInput matchingInput,
-            boolean ignoreComponents) throws InterruptedException {
+    private void resolveInput(
+            CompiledPattern owner,
+            MaterialDemand demand,
+            IPatternDetails.IInput matchingInput,
+            boolean ignoreComponents
+    ) throws InterruptedException {
         AEKey key = demand.key();
         PlannerAmount requested = demand.amount();
         state.demand.merge(key, requested, PlannerAmount::add);
@@ -631,7 +740,9 @@ public final class SpecialPatternResolver {
         }
         if (orderedPath != null) {
             PlannerAmount remaining = resolveOrderedProducers(key, demand, requested);
-            if (remaining.signum() > 0) state.missing.add(key, remaining);
+            if (remaining.signum() > 0) {
+                state.missing.add(key, remaining);
+            }
             return;
         }
         PlannerAmount pending = resolving.get(key);
@@ -725,23 +836,34 @@ public final class SpecialPatternResolver {
             return exact;
         }
         if (probeInitialStock != null) {
-            if (state.stored.available(key, requested).compareTo(requested) < 0) throw new UnresolvedOrderedRoute();
+            if (state.stored.available(key, requested).compareTo(requested) < 0) {
+                throw new UnresolvedOrderedRoute();
+            }
             for (AEKey initial : probeInitialStock.asMap().keySet()) {
-                if (!key.equals(initial) && initial instanceof AEItemKey item && item.getItem() == wanted.getItem())
+                if (!key.equals(initial) && initial instanceof AEItemKey item && item.getItem() == wanted.getItem()) {
                     throw new UnresolvedOrderedRoute();
+                }
             }
             if (!cn.dancingsnow.neoecoae.crafting.ECOProcessingComponentMatching
-                    .isValid(demand.consumer(), input, key, key, null)) throw new UnresolvedOrderedRoute();
+                    .isValid(demand.consumer(), input, key, key, null)) {
+                throw new UnresolvedOrderedRoute();
+            }
             consumeExact(demand, key, requested);
             return requested;
         }
         PlannerAmount remaining = requested;
         PlannerAmount consumed = PlannerAmount.ZERO;
         for (AEKey storedKey : state.stored.keysSnapshot()) {
-            if (remaining.isZero()) break;
-            if (!(storedKey instanceof AEItemKey candidate) || candidate.getItem() != wanted.getItem()) continue;
+            if (remaining.isZero()) {
+                break;
+            }
+            if (!(storedKey instanceof AEItemKey candidate) || candidate.getItem() != wanted.getItem()) {
+                continue;
+            }
             if (!cn.dancingsnow.neoecoae.crafting.ECOProcessingComponentMatching
-                    .isValid(demand.consumer(), input, key, storedKey, null)) continue;
+                    .isValid(demand.consumer(), input, key, storedKey, null)) {
+                continue;
+            }
             PlannerAmount take = state.stored.available(storedKey, remaining);
             if (take.signum() <= 0) continue;
             consumeExact(demand, storedKey, take);

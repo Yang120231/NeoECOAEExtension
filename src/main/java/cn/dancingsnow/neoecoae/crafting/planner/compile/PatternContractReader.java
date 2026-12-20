@@ -93,11 +93,16 @@ public final class PatternContractReader {
                             }
                         }
                     }
-                    if (inputProblem == null) inputs.add(new Input(possible, input.getMultiplier()));
-                    else problem = inputProblem;
+                    if (inputProblem == null) {
+                        inputs.add(new Input(possible, input.getMultiplier()));
+                    } else {
+                        problem = inputProblem;
+                    }
                 }
             }
-            if (problem != null) report(pattern, problem, null);
+            if (problem != null) {
+                report(pattern, problem, null);
+            }
             return new View(outputs, inputs, validOutputs && problem == null);
         } catch (RuntimeException failure) {
             report(pattern, "contract call failed", failure);
@@ -106,9 +111,13 @@ public final class PatternContractReader {
     }
 
     private static void report(IPatternDetails pattern, String problem, RuntimeException failure) {
-        if (!NEConfig.ecoPlanningStageDebug || !REPORTED.add(pattern.getClass())) return;
-        LOGGER.warn("Pattern implementation {} violates the IPatternDetails input/output contract ({}); "
-            + "affected data is ignored. Further reports for this class are suppressed.",
-            pattern.getClass().getName(), problem, failure);
+        if (!NEConfig.ecoPlanningStageDebug || !REPORTED.add(pattern.getClass())) {
+            return;
+        }
+        LOGGER.warn(
+                "Pattern implementation {} violates the IPatternDetails input/output contract ({}); "
+                    + "affected data is ignored. Further reports for this class are suppressed.",
+                pattern.getClass().getName(), problem, failure
+        );
     }
 }

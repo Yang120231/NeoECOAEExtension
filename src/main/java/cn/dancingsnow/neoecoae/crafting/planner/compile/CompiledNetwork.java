@@ -7,25 +7,41 @@ import java.util.Map;
 import java.util.Set;
 
 public record CompiledNetwork(
-    AEKey goal,
-    Map<AEKey, List<CompiledPattern>> producers,
-    Set<AEKey> emittable,
-    int reachablePatternCount,
-    int edgeCount,
-    Map<AEKey, List<CompiledPattern>> fastProducers,
-    boolean multiplePaths,
-    boolean materialRoute,
-    Map<AEKey, List<CompiledPattern>> materialAlternatives
+        AEKey goal,
+        Map<AEKey, List<CompiledPattern>> producers,
+        Set<AEKey> emittable,
+        int reachablePatternCount,
+        int edgeCount,
+        Map<AEKey, List<CompiledPattern>> fastProducers,
+        boolean multiplePaths,
+        boolean materialRoute,
+        Map<AEKey, List<CompiledPattern>> materialAlternatives
 ) {
     public CompiledNetwork(AEKey goal, Map<AEKey, List<CompiledPattern>> producers,
             Set<AEKey> emittable, int reachablePatternCount, int edgeCount) {
         this(goal, producers, emittable, reachablePatternCount, edgeCount, Map.of(), false, false, Map.of());
     }
 
-    public CompiledNetwork(AEKey goal, Map<AEKey, List<CompiledPattern>> producers,
-            Set<AEKey> emittable, int reachablePatternCount, int edgeCount,
-            Map<AEKey, List<CompiledPattern>> fastProducers, boolean multiplePaths) {
-        this(goal, producers, emittable, reachablePatternCount, edgeCount, fastProducers, multiplePaths, false, Map.of());
+    public CompiledNetwork(
+            AEKey goal,
+            Map<AEKey, List<CompiledPattern>> producers,
+            Set<AEKey> emittable,
+            int reachablePatternCount,
+            int edgeCount,
+            Map<AEKey, List<CompiledPattern>> fastProducers,
+            boolean multiplePaths
+    ) {
+        this(
+                goal,
+                producers,
+                emittable,
+                reachablePatternCount,
+                edgeCount,
+                fastProducers,
+                multiplePaths,
+                false,
+                Map.of()
+        );
     }
 
     public CompiledNetwork {
@@ -47,7 +63,8 @@ public record CompiledNetwork(
         if (materialAlternatives.isEmpty()) {
             materialAlternatives = Map.of();
         } else if (!(materialAlternatives instanceof Frozen)) {
-            var optional = new Object2ObjectLinkedOpenHashMap<AEKey, List<CompiledPattern>>(materialAlternatives.size());
+            var optional =
+                    new Object2ObjectLinkedOpenHashMap<AEKey, List<CompiledPattern>>(materialAlternatives.size());
             materialAlternatives.forEach((key, views) -> optional.put(key, List.copyOf(views)));
             materialAlternatives = new Frozen<>(optional);
         }
@@ -58,9 +75,13 @@ public record CompiledNetwork(
      * or re-classify every producer of the network, so per-goal views of one filtered network stay cheap.
      */
     public CompiledNetwork withGoal(AEKey newGoal) {
-        if (newGoal.equals(goal)) return this;
-        return new CompiledNetwork(newGoal, producers, emittable, reachablePatternCount, edgeCount,
-            fastProducers, multiplePaths, materialRoute, materialAlternatives);
+        if (newGoal.equals(goal)) {
+            return this;
+        }
+        return new CompiledNetwork(
+                newGoal, producers, emittable, reachablePatternCount, edgeCount,
+                fastProducers, multiplePaths, materialRoute, materialAlternatives
+        );
     }
 
     public Set<AEKey> keys() { return producers.keySet(); }

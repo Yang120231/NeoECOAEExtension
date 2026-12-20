@@ -34,8 +34,9 @@ public final class ECOExactCraftingPlan implements ICraftingPlan {
     }
 
     private ECOExactCraftingPlan(ECOPlanningResult result, boolean forced, boolean deferSupply) {
-        if (!cn.dancingsnow.neoecoae.api.me.bigorder.ECOBigOrderAdmission.allows(result, forced))
+        if (!cn.dancingsnow.neoecoae.api.me.bigorder.ECOBigOrderAdmission.allows(result, forced)) {
             throw new IllegalArgumentException("Incomplete exact plan");
+        }
         storage = result.theoreticalBytes();
         fuzzyPlanningItemIds = java.util.Set.copyOf(result.fuzzyPlanningItemIds());
         var counts = new it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap<IPatternDetails>();
@@ -67,7 +68,9 @@ public final class ECOExactCraftingPlan implements ICraftingPlan {
         if (deferSupply) {
             initial = new KeyCounter();
             stockAmounts.forEach((key, amount) -> {
-                if (amount.signum() > 0) stock.put(key, amount);
+                if (amount.signum() > 0) {
+                    stock.put(key, amount);
+                }
             });
         } else {
             initial = split(stockAmounts, stock);

@@ -85,7 +85,10 @@ public class NELangGenerator {
         provider.add("gui.neoecoae.big_order.single_task", "ECO CPU: execute the complete order as one task");
         provider.add("gui.neoecoae.craft_error.force_order", "Force order");
         provider.add("gui.neoecoae.craft_error.supply_warning", "Materials unavailable. Forcing waits for supply.");
-        provider.add("gui.neoecoae.craft_error.supply_hint", "The ECO CPU will collect materials as they arrive. Without supply, the order may wait indefinitely.");
+        provider.add(
+                "gui.neoecoae.craft_error.supply_hint",
+                "The ECO CPU will collect materials as they arrive. Without supply, the order may wait indefinitely."
+        );
         provider.add("gui.neoecoae.craft_error.supply_gap", "Current shortfall: %s");
         provider.add("gui.neoecoae.craft_error.shortfall", "Not extracted this attempt: %s");
         provider.add("gui.neoecoae.craft_error.meaning", "The actual extraction fell short. This is the unextracted remainder, not total network stock.");

@@ -52,7 +52,9 @@ public class Button extends UIElement{
     public Button addPostIcon(IGuiTexture texture){addChild(new UIElement().style(s->s.backgroundTexture(texture)).layout(l->l.width(16).height(16)));return this;}
     public Button textStyle(Consumer<TextElement.TextStyle> config){text.textStyle(config);return this;}
     @Override protected void onMouseDown(UIEvent event) {
-        if (!acceptedButtons.contains(event.button)) return;
+        if (!acceptedButtons.contains(event.button)) {
+            return;
+        }
         pressed = true;
         pressedButton = event.button;
         event.hasHandler = true;
