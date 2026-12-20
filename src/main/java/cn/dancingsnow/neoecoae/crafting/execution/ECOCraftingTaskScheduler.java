@@ -35,7 +35,6 @@ import org.slf4j.LoggerFactory;
  */
 final class ECOCraftingTaskScheduler {
     private static final Logger LOGGER = LoggerFactory.getLogger("neoecoae.dispatch");
-    private static final int MIN_NORMAL_PROBES_PER_TICK = 64;
     // A large exact order can contain thousands of task candidates. Walking every
     // candidate in one CPU callback turns a temporary provider stall into a multi-
     // second server tick. The cursor resumes at the next candidate on the next call.
@@ -57,8 +56,7 @@ final class ECOCraftingTaskScheduler {
     private IPatternDetails preferredDispatchPattern;
     private String lastDispatchReasonSignature;
     private long lastDispatchReasonTick = Long.MIN_VALUE;
-    private int sharedRemainingNormalProbes = -1;
-    private DispatchPassResult lastPass = DispatchPassResult.EMPTY;
+    private final ECOCraftingDispatchBudget budget = new ECOCraftingDispatchBudget();
 
     ECOCraftingTaskScheduler(ECOCraftingProviderDispatcher providerDispatcher) {
         this.providerDispatcher = providerDispatcher;
@@ -75,8 +73,6 @@ final class ECOCraftingTaskScheduler {
     void reset() {
         resetDispatchState();
         providerDispatcher.reset();
-        sharedRemainingNormalProbes = -1;
-        lastPass = DispatchPassResult.EMPTY;
         lastDispatchReasonSignature = null;
         lastDispatchReasonTick = Long.MIN_VALUE;
         stallDiagnostics.reset();
@@ -125,44 +121,20 @@ final class ECOCraftingTaskScheduler {
         inputTemplateCache.inventoryChanged(key);
     }
 
-    void beginSharedProbeBudget(int operationLimit) {
-        sharedRemainingNormalProbes = Math.max(MIN_NORMAL_PROBES_PER_TICK, operationLimit);
-    }
-
-    void consumeSharedProbeBudget(int normalProbes) {
-        if (sharedRemainingNormalProbes >= 0) {
-            sharedRemainingNormalProbes = Math.max(0, sharedRemainingNormalProbes - normalProbes);
-        }
-    }
-
-    void endSharedProbeBudget() {
-        sharedRemainingNormalProbes = -1;
-    }
-
-    DispatchPassResult lastPass() {
-        return lastPass;
-    }
-
-    DispatchPassResult execute(int maxPatterns, CraftingService craftingService, IEnergyService energyService,
+    int execute(int maxPatterns, CraftingService craftingService, IEnergyService energyService,
             Level level, ExecutingCraftingJob current, ListCraftingInventory inventory,
             Function<IPatternDetails, Iterable<ICraftingProvider>> providerSupplier,
             BooleanSupplier jobStillActive, ECOCraftingCpuContext cpuContext,
             ECOCraftingProviderDispatcher.ECOCraftingNormalPush normalPush) {
         providerCursor.beginPass(craftingService, TickHandler.instance().getCurrentTick());
         providerDispatcher.beginTick(TickHandler.instance().getCurrentTick());
-        int ordinaryLimit = Math.max(0, maxPatterns);
-        int probeLimit = sharedRemainingNormalProbes >= 0
-                ? sharedRemainingNormalProbes : Math.max(MIN_NORMAL_PROBES_PER_TICK, ordinaryLimit);
-        var budget = new ECOCraftingDispatchBudget(ordinaryLimit, probeLimit);
-        stallDiagnostics.beginDispatch(ordinaryLimit, probeLimit);
+        var server = level.getServer();
+        long deadline = server == null ? Long.MAX_VALUE : server.getNextTickTime();
+        int allowance = budget.beginPass(cpuContext.gameTick(), cpuContext.coProcessors(), maxPatterns, deadline);
+        if (allowance <= 0) return 0;
+        stallDiagnostics.beginDispatch(allowance, allowance);
 
         int totalPushed = 0;
-        // A CPU callback may advance several independent ready tasks. Keep the existing
-        // operation limit as the task-start budget so verified provider batches cannot
-        // turn one callback into an unbounded walk over the whole execution graph.
-        int taskDispatchLimit = Math.max(1, Math.min(MAX_CANDIDATE_INSPECTIONS_PER_EXECUTE,
-                Math.max(0, maxPatterns)));
-        int acceptedDispatches = 0;
         BitSet blockedOrderedPhases = new BitSet();
         while (jobStillActive.getAsBoolean()) {
             var candidates = current.executionRuntime == null
@@ -186,6 +158,10 @@ final class ECOCraftingTaskScheduler {
             int inspected = 0;
             for (int offset = 0; offset < candidates.size()
                     && inspected < MAX_CANDIDATE_INSPECTIONS_PER_EXECUTE; offset++) {
+                if (!budget.startCandidate()) {
+                    stallDiagnostics.budget();
+                    break;
+                }
                 int candidateIndex = (start + offset) % candidates.size();
                 var candidate = candidates.get(candidateIndex);
                 inspected++;
@@ -199,7 +175,7 @@ final class ECOCraftingTaskScheduler {
                     releasePreferredPattern(candidate.pattern());
                     continue;
                 }
-                long allowedCount = Math.min(candidate.maxDispatchCount(), progress.value);
+                long allowedCount = Math.min(allowance - totalPushed, Math.min(candidate.maxDispatchCount(), progress.value));
                 if (allowedCount <= 0L) {
                     logReason(current, candidate, "dispatch-allowance-empty",
                             "candidateMax=" + candidate.maxDispatchCount() + " taskRemaining=" + progress.value);
@@ -246,16 +222,12 @@ final class ECOCraftingTaskScheduler {
                     }
                 }
 
-                // Exhausted ordinary budgets pause priority; busy/missing providers release it.
-                boolean[] providerEligibility = new boolean[2];
                 var providers = providerCursor.availableProviders(
                         pattern,
                         () -> providerSupplier.apply(pattern),
                         providerCandidate -> {
-                            boolean eligible = providerDispatcher.isEligible(providerCandidate, pattern, budget);
-                            providerEligibility[eligible ? 0 : 1] = true;
-                            stallDiagnostics.providerConsidered(eligible);
-                            return eligible;
+                            stallDiagnostics.providerConsidered(true);
+                            return true;
                         },
                         (providerCandidate, busy) -> {
                             providerDispatcher.observeProcessingTarget(current, pattern, providerCandidate);
@@ -266,7 +238,7 @@ final class ECOCraftingTaskScheduler {
                 if (providers.isEmpty()) {
                     logReason(current, candidate, "no-ready-provider", "provider availability or dispatch policy rejected all providers");
                     stallDiagnostics.noReadyProvider();
-                    if (providerEligibility[0] || !providerEligibility[1]) releasePreferredPattern(pattern);
+                    releasePreferredPattern(pattern);
                     if (candidate.blocksOrderedPhase()) blockedOrderedPhases.set(candidate.phaseIndex());
                     continue;
                 }
@@ -333,7 +305,6 @@ final class ECOCraftingTaskScheduler {
                     dispatch = providerDispatcher.dispatchCandidate(
                         request,
                         providers,
-                        budget,
                         energyService,
                         stallDiagnostics,
                         provider -> {
@@ -344,12 +315,12 @@ final class ECOCraftingTaskScheduler {
                         normalPush);
                 }
                 if (dispatch.accepted()) {
-                    totalPushed = addPushed(totalPushed, dispatch.acceptedCrafts());
+                    budget.accept(dispatch.acceptedCrafts());
+                    totalPushed += (int) dispatch.acceptedCrafts();
                     // Rebuild legal candidates and inputs after each acceptance. Prefer this
                     // pattern without a streak cap; callback/tick budgets still bound the work.
                     preferredDispatchPattern = progress.value > 0L ? pattern : null;
                     resumeDispatchPattern = nextCandidatePattern(candidates, candidateIndex);
-                    acceptedDispatches++;
                     acceptedInPass = true;
                     if (failedCandidateKey != null) missingInputFailures.remove(failedCandidateKey);
                     break;
@@ -365,13 +336,12 @@ final class ECOCraftingTaskScheduler {
                 resumeDispatchPattern = candidates.get((start + inspected) % candidates.size()).pattern();
             }
             if (!acceptedInPass) break;
-            if (acceptedDispatches >= taskDispatchLimit) break;
+            if (totalPushed >= allowance || !budget.hasTime()) break;
             // Re-enter with a fresh candidate snapshot so independent tasks can advance
             // in the same CPU callback without allowing an old dependency snapshot to leak.
         }
 
-        lastPass = new DispatchPassResult(totalPushed, budget.normalProbes(), budget.acceptedNormalPushes());
-        return lastPass;
+        return totalPushed;
     }
 
     private void logReason(ExecutingCraftingJob job,
@@ -415,10 +385,6 @@ final class ECOCraftingTaskScheduler {
     private static IPatternDetails nextCandidatePattern(List<ECOExecutionRuntime.DispatchCandidate> candidates,
             int candidateIndex) {
         return candidates.get((candidateIndex + 1) % candidates.size()).pattern();
-    }
-
-    private static int addPushed(int current, long accepted) {
-        return (int) Math.min(Integer.MAX_VALUE, (long) current + Math.max(0L, accepted));
     }
 
     private List<ECOExecutionRuntime.DispatchCandidate> nativeDispatchCandidates(ExecutingCraftingJob current) {
@@ -473,10 +439,6 @@ final class ECOCraftingTaskScheduler {
                     != runtime.startupSeedGeneration(key)) return false;
         }
         return true;
-    }
-
-    record DispatchPassResult(int totalPushed, int normalProbes, int acceptedNormalPushes) {
-        static final DispatchPassResult EMPTY = new DispatchPassResult(0, 0, 0);
     }
 
     private record FailedCandidateKey(int phaseIndex, int taskId) {

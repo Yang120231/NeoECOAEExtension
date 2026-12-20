@@ -39,16 +39,6 @@ final class ECOProcessingPatternDispatcher {
     /** One continuously accepting pattern may use half of a tick; other ready tasks keep the rest. */
     static final int MAX_ATTEMPTS_PER_PATTERN_PER_TICK = MAX_ATTEMPTS_PER_TICK / 2;
     static final int MAX_ATTEMPTS_PER_VISIT = 32;
-    private static final ClassValue<Boolean> HAS_LOGIC = new ClassValue<>() {
-        @Override protected Boolean computeValue(Class<?> type) {
-            try {
-                type.getMethod("getLogic");
-                return true;
-            } catch (NoSuchMethodException | LinkageError absent) {
-                return false;
-            }
-        }
-    };
     private final ECOCraftingCPULogic owner;
     private final ECOCraftingEnergyTransaction energy;
     private final ECOCraftingDispatchAccounting accounting;
@@ -71,18 +61,6 @@ final class ECOProcessingPatternDispatcher {
     /** A pattern that used its share pauses until the next tick; this is not a provider failure. */
     boolean isScaledAttemptBudgetExhausted(IPatternDetails pattern) {
         return isScaledAttemptBudgetExhausted() || patternAttempts.getInt(pattern) >= MAX_ATTEMPTS_PER_PATTERN_PER_TICK;
-    }
-
-    /** Whether a batch-capable provider may still receive a submission for this pattern this tick. */
-    boolean mayAttemptBatch(ICraftingProvider provider, IPatternDetails pattern) {
-        if (isScaledAttemptBudgetExhausted(pattern) || provider instanceof ECOParallelCraftingProvider
-                || ECOExternalProviderBlocking.isEnabled(provider)) return false;
-        var byPattern = eligibility.get(provider);
-        var cached = byPattern == null ? null : byPattern.get(pattern);
-        if (cached != null && tick - cached.tick() < ELIGIBILITY_CACHE_TICKS) return cached.supported();
-        return ECOGtoProcessingDispatch.isBuffer(provider)
-                || provider instanceof PatternProviderLogic
-                || HAS_LOGIC.get(provider.getClass());
     }
 
     boolean claimFallbackAttempt(IPatternDetails pattern) {

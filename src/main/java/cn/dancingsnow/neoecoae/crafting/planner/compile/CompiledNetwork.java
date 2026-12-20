@@ -1,11 +1,10 @@
 package cn.dancingsnow.neoecoae.crafting.planner.compile;
 
-import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import appeng.api.stacks.AEKey;
+import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.LinkedHashMap;
 
 public record CompiledNetwork(
     AEKey goal,
@@ -14,11 +13,19 @@ public record CompiledNetwork(
     int reachablePatternCount,
     int edgeCount,
     Map<AEKey, List<CompiledPattern>> fastProducers,
-    boolean multiplePaths
+    boolean multiplePaths,
+    boolean materialRoute,
+    Map<AEKey, List<CompiledPattern>> materialAlternatives
 ) {
     public CompiledNetwork(AEKey goal, Map<AEKey, List<CompiledPattern>> producers,
             Set<AEKey> emittable, int reachablePatternCount, int edgeCount) {
-        this(goal, producers, emittable, reachablePatternCount, edgeCount, Map.of(), false);
+        this(goal, producers, emittable, reachablePatternCount, edgeCount, Map.of(), false, false, Map.of());
+    }
+
+    public CompiledNetwork(AEKey goal, Map<AEKey, List<CompiledPattern>> producers,
+            Set<AEKey> emittable, int reachablePatternCount, int edgeCount,
+            Map<AEKey, List<CompiledPattern>> fastProducers, boolean multiplePaths) {
+        this(goal, producers, emittable, reachablePatternCount, edgeCount, fastProducers, multiplePaths, false, Map.of());
     }
 
     public CompiledNetwork {
@@ -37,6 +44,13 @@ public record CompiledNetwork(
             fastProducers = new Frozen<>(fast);
         }
         emittable = Set.copyOf(emittable);
+        if (materialAlternatives.isEmpty()) {
+            materialAlternatives = Map.of();
+        } else if (!(materialAlternatives instanceof Frozen)) {
+            var optional = new Object2ObjectLinkedOpenHashMap<AEKey, List<CompiledPattern>>(materialAlternatives.size());
+            materialAlternatives.forEach((key, views) -> optional.put(key, List.copyOf(views)));
+            materialAlternatives = new Frozen<>(optional);
+        }
     }
 
     /**
@@ -46,7 +60,7 @@ public record CompiledNetwork(
     public CompiledNetwork withGoal(AEKey newGoal) {
         if (newGoal.equals(goal)) return this;
         return new CompiledNetwork(newGoal, producers, emittable, reachablePatternCount, edgeCount,
-            fastProducers, multiplePaths);
+            fastProducers, multiplePaths, materialRoute, materialAlternatives);
     }
 
     public Set<AEKey> keys() { return producers.keySet(); }

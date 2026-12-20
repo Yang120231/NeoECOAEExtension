@@ -54,48 +54,32 @@ final class ECOCraftingProviderDispatcher {
         processing.reset();
     }
 
-    private long dispatchLimit() {
-        if (owner == null) return Long.MAX_VALUE;
+    private boolean smartDoublingEnabled() {
+        if (owner == null) return true;
         var settings = cn.dancingsnow.neoecoae.api.me.network.ECOCraftingNetworkSettings.of(owner.cpu.getGrid());
-        return settings == null || settings.neoecoae$isSmartDoublingEnabled()
-            ? Long.MAX_VALUE : Math.min(16_384L, Math.max(1L, owner.cpu.getCoProcessors()));
-    }
-
-    boolean isEligible(ICraftingProvider provider, IPatternDetails pattern, ECOCraftingDispatchBudget budget) {
-        if (ECOExternalProviderBlocking.isEnabled(provider)) return budget.canAttemptOrdinary();
-        return budget.canAttemptOrdinary()
-                || fastPath.supportsBatch(provider)
-                || ECOParallelCraftingProviders.find(provider) != null
-                // The ordinary one-copy budget must not hide a target whose batch lane still has submissions left.
-                || processing.mayAttemptBatch(provider, pattern);
+        return settings == null || settings.neoecoae$isSmartDoublingEnabled();
     }
 
     void observeProcessingTarget(ExecutingCraftingJob job, IPatternDetails pattern, ICraftingProvider provider) {
         if (owner != null) owner.getProcessingMonitor().considered(job.link.getCraftingID(), pattern, provider);
     }
 
-    Result dispatchCandidate(ECOCraftingDispatchRequest originalRequest, List<ICraftingProvider> providers,
-            ECOCraftingDispatchBudget budget, IEnergyService energyService,
+    Result dispatchCandidate(ECOCraftingDispatchRequest request, List<ICraftingProvider> providers,
+            IEnergyService energyService,
             ECODispatchStallDiagnostics diagnostics, Consumer<ICraftingProvider> markProviderAttempt,
             Runnable markNormalResume, ECOCraftingNormalPush normalPush) {
-        long limit = dispatchLimit();
-        var request = originalRequest.allowedCrafts() <= limit ? originalRequest
-            : new ECOCraftingDispatchRequest(originalRequest.job(), originalRequest.candidate(), originalRequest.pattern(),
-                originalRequest.inputs(), originalRequest.outputs(), originalRequest.remainders(), limit,
-                originalRequest.inventory(), originalRequest.level());
+        boolean smartDoubling = smartDoublingEnabled();
         double singlePower = CraftingCpuHelper.calculatePatternPower(request.inputs());
 
         for (var provider : providers) {
             boolean blocking = ECOExternalProviderBlocking.isEnabled(provider);
             if (!blocking && request.job().exactOrder) {
-                var exact = limit == Long.MAX_VALUE
-                    ? fastPath.tryExactDispatch(request, provider, singlePower, energyService, markProviderAttempt)
-                    : fastPath.tryExactDispatch(request, provider, singlePower, energyService, markProviderAttempt, limit);
+                var exact = fastPath.tryExactDispatch(request, provider, singlePower, energyService, markProviderAttempt);
                 if (exact != null) return Result.accepted(
                     cn.dancingsnow.neoecoae.crafting.adapter.ae2.ECOExactCraftingPlan.bounded(exact), true);
                 if (request.job().suspended) return Result.none();
             }
-            boolean scaledProvider = !blocking && processing.supportsScaledDispatchCached(request, provider);
+            boolean scaledProvider = !blocking && smartDoubling && processing.supportsScaledDispatchCached(request, provider);
             if (scaledProvider) {
                 if (processing.isScaledAttemptBudgetExhausted(request.pattern())) {
                     // Exhausted submissions pause this pattern until the next tick; the provider did not fail.
@@ -127,7 +111,7 @@ final class ECOCraftingProviderDispatcher {
             if (request.job().suspended) return Result.none();
 
             var parallelResult = blocking ? null : tryDispatchOrdinaryBatch(
-                    request, provider, singlePower, energyService, budget, diagnostics,
+                    request, provider, singlePower, energyService, diagnostics,
                     markProviderAttempt, markNormalResume);
             if (parallelResult != null) {
                 return parallelResult;
@@ -135,11 +119,6 @@ final class ECOCraftingProviderDispatcher {
 
             // A batch is an optional optimization. If it is unavailable, rejected, or dynamically ambiguous,
             // the same provider still receives the normal one-copy fallback.
-            if (!budget.canAttemptOrdinary()) {
-                diagnostics.budget();
-                continue;
-            }
-
             if (cn.dancingsnow.neoecoae.compat.gto.ECOGtoProcessingDispatch.isBuffer(provider)
                     && cn.dancingsnow.neoecoae.compat.gto.ECOGtoProcessingDispatch.maxOperations(
                         provider, request.pattern(), request.inputs(), 1) == 0) continue;
@@ -157,7 +136,6 @@ final class ECOCraftingProviderDispatcher {
                         request.inventory(), request.level(), request.job().link.getCraftingID(),
                         () -> energyTransaction.reserve(energyService, singlePower, plan.craftCount()), batch -> {
                             markProviderAttempt.accept(provider);
-                            budget.recordNormalProbe();
                             diagnostics.probe();
                             markNormalResume.run();
                             if (diagnostics.isActive()) clearProviderDiagnostics(provider);
@@ -180,7 +158,7 @@ final class ECOCraftingProviderDispatcher {
             }
             try {
                 accounting.apply(request, ECOCraftingDispatchResult.single(request.outputs(), request.remainders()),
-                        budget::recordAcceptedNormalPush, provider);
+                        () -> {}, provider);
             } catch (RuntimeException failure) {
                 request.job().failPermanently("POST_ACCEPT_ORDINARY_ACCOUNTING_FAILURE");
                 throw failure;
@@ -202,7 +180,6 @@ final class ECOCraftingProviderDispatcher {
             ICraftingProvider provider,
             double singlePower,
             IEnergyService energyService,
-            ECOCraftingDispatchBudget budget,
             ECODispatchStallDiagnostics diagnostics,
             Consumer<ICraftingProvider> markProviderAttempt,
             Runnable markNormalResume) {
@@ -226,7 +203,6 @@ final class ECOCraftingProviderDispatcher {
                     request.inventory(), request.level(), request.job().link.getCraftingID(),
                     () -> energyTransaction.reserve(energyService, singlePower, plan.craftCount()), batch -> {
                         markProviderAttempt.accept(provider);
-                        budget.recordNormalProbe();
                         diagnostics.probe();
                         markNormalResume.run();
                         return parallelProvider.eco$pushPatternBatch(batch.identity().originalPattern(),
@@ -249,7 +225,7 @@ final class ECOCraftingProviderDispatcher {
                 ECOBatchCraftingHelper.multiply(ECOFastPathStacks.copyCounter(request.outputs()), accepted),
                 ECOBatchCraftingHelper.multiply(ECOFastPathStacks.copyCounter(request.remainders()), accepted));
         try {
-            accounting.apply(request, result, budget::recordAcceptedNormalPush, provider);
+            accounting.apply(request, result, () -> {}, provider);
         } catch (RuntimeException failure) {
             request.job().failPermanently("POST_ACCEPT_PARALLEL_ACCOUNTING_FAILURE");
             throw failure;

@@ -28,6 +28,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import cn.dancingsnow.neoecoae.crafting.planner.solve.PlannerInventorySnapshot;
 
 /**
  * Strict seed retention for self-growing cycles.
@@ -47,10 +48,10 @@ import java.util.concurrent.ConcurrentMap;
  * <p>The minimum is the startup requirement of the cycle solver's own lap from that member alone, computed once
  * per compiled structure. The member kept is the one the stock can restart most often (the form the player holds).
  */
-final class SeedFloors {
-    record Floor(AEKey key, PlannerAmount minimum, PlannerAmount reserved, Set<AEKey> members) {}
+public final class SeedFloors {
+    public record Floor(AEKey key, PlannerAmount minimum, PlannerAmount reserved, Set<AEKey> members) {}
 
-    static final SeedFloors NONE = new SeedFloors(List.of(), List.of());
+    public static final SeedFloors NONE = new SeedFloors(List.of(), List.of());
 
     /** Extra stock above the component's exact per-firing requirements for a startup probe. */
     private static final long PROBE_STOCK = 1L << 32;
@@ -72,21 +73,31 @@ final class SeedFloors {
         this.undetermined = List.copyOf(undetermined);
     }
 
-    List<Floor> floors() { return floors; }
+    /** Additional components are disjoint from the keys already held in this reservation. */
+    public SeedFloors withAdditional(SeedFloors additional) {
+        if (additional.floors.isEmpty() && additional.undetermined.isEmpty()) return this;
+        var combined = new ArrayList<>(floors);
+        combined.addAll(additional.floors);
+        var unknown = new ArrayList<>(undetermined);
+        unknown.addAll(additional.undetermined);
+        return new SeedFloors(combined, unknown);
+    }
 
-    List<Set<AEKey>> undetermined() { return undetermined; }
+    public List<Floor> floors() { return floors; }
 
-    boolean isEmpty() { return floors.isEmpty(); }
+    public List<Set<AEKey>> undetermined() { return undetermined; }
+
+    public boolean isEmpty() { return floors.isEmpty(); }
 
     /** Floors whose kept member belongs to this planned cycle component. */
-    List<Floor> within(CycleComponent component) {
+    public List<Floor> within(CycleComponent component) {
         if (floors.isEmpty()) return List.of();
         List<Floor> result = new ArrayList<>();
         for (Floor floor : floors) if (component.members().contains(floor.key())) result.add(floor);
         return result;
     }
 
-    Map<AEKey, PlannerAmount> reservations() {
+    public Map<AEKey, PlannerAmount> reservations() {
         Map<AEKey, PlannerAmount> result = new LinkedHashMap<>();
         for (Floor floor : floors) if (floor.reserved().signum() > 0) result.merge(floor.key(), floor.reserved(),
             PlannerAmount::add);
@@ -94,7 +105,7 @@ final class SeedFloors {
     }
 
     /** Seed that is not yet in stock and must be grown by the order on top of the reserved copies. */
-    Map<AEKey, PlannerAmount> shortfallTargets() {
+    public Map<AEKey, PlannerAmount> shortfallTargets() {
         Map<AEKey, PlannerAmount> result = new LinkedHashMap<>();
         for (Floor floor : floors) {
             PlannerAmount missing = floor.minimum().subtract(floor.reserved());
@@ -103,16 +114,16 @@ final class SeedFloors {
         return result;
     }
 
-    KeyCounter reduce(KeyCounter inventory) {
+    public KeyCounter reduce(KeyCounter inventory) {
         return reduce(PlannerInventorySnapshot.of(inventory)).toKeyCounter();
     }
 
-    PlannerInventorySnapshot reduce(PlannerInventorySnapshot snapshot) {
+    public PlannerInventorySnapshot reduce(PlannerInventorySnapshot snapshot) {
         return floors.isEmpty() ? snapshot : snapshot.withoutReserved(reservations());
     }
 
     /** Make an unmeasured seed visible on the published plan instead of silently consuming it. */
-    void report(cn.dancingsnow.neoecoae.crafting.planner.trace.ECOPlanTrace trace) {
+    public void report(cn.dancingsnow.neoecoae.crafting.planner.trace.ECOPlanTrace trace) {
         for (Set<AEKey> members : undetermined) {
             trace.addDiagnostic(new cn.dancingsnow.neoecoae.crafting.planner.trace.PlannerDiagnostic(
                 cn.dancingsnow.neoecoae.crafting.planner.trace.PlannerDiagnostic.Code.CYCLE_SEED_NOT_RETAINED,
@@ -131,11 +142,11 @@ final class SeedFloors {
         return sb.append('}').toString();
     }
 
-    static SeedFloors compute(CompiledNetwork network, List<CycleComponent> components,
+    public static SeedFloors compute(CompiledNetwork network, List<CycleComponent> components,
             PlannerInventorySnapshot snapshot, CycleSolver solver, ECOCancellation cancellation)
             throws InterruptedException {
         if (components.isEmpty()) return NONE;
-        SolveState stock = new SolveState(snapshot);
+        snapshot.requireValidStock();
         List<Floor> floors = new ArrayList<>();
         List<Set<AEKey>> undetermined = new ArrayList<>();
         var profiles = PROFILES.computeIfAbsent(network, ignored -> new ConcurrentHashMap<>());
@@ -146,7 +157,10 @@ final class SeedFloors {
             if (members.stream().anyMatch(snapshot::isUnbounded)) continue;
             boolean stocked = false;
             for (AEKey member : members) {
-                if (!member.equals(network.goal()) && stock.stored.get(member).signum() > 0) stocked = true;
+                if (!member.equals(network.goal()) && snapshot.amountOf(member).signum() > 0) {
+                    stocked = true;
+                    break;
+                }
             }
             if (!stocked) continue;
             Profile profile = profiles.get(members);
@@ -166,8 +180,7 @@ final class SeedFloors {
             for (AEKey member : component.members()) {
                 // AE2 crafts the requested amount anew, so a cycle never consumes the goal's own stored copies.
                 if (member.equals(network.goal())) continue;
-                if (stock.stored.isUnbounded(member)) continue;
-                PlannerAmount held = stock.stored.get(member);
+                PlannerAmount held = snapshot.amountOf(member);
                 if (held.signum() <= 0) continue;
                 PlannerAmount seed = profile.minimum(member, network, component, solver, cancellation);
                 if (seed.equals(BUDGET)) unknown = true;
@@ -175,7 +188,7 @@ final class SeedFloors {
                 Floor candidate = new Floor(member, seed, held.min(seed), Set.copyOf(members));
                 // Keep the form the stock can restart most often: compare held/minimum without division.
                 if (best == null || held.multiply(best.minimum()).compareTo(
-                        stock.stored.get(best.key()).multiply(seed)) > 0) {
+                        snapshot.amountOf(best.key()).multiply(seed)) > 0) {
                     best = candidate;
                 }
             }
@@ -250,12 +263,12 @@ final class SeedFloors {
         private final boolean seeded;
         private final Map<AEKey, PlannerAmount> minimums = new ConcurrentHashMap<>();
 
-        Profile(boolean seeded) { this.seeded = seeded; }
+        public Profile(boolean seeded) { this.seeded = seeded; }
 
-        boolean seeded() { return seeded; }
+        public boolean seeded() { return seeded; }
 
         /** Startup stock of {@code member} that the solver's lap needs to gain one more copy from that member alone. */
-        PlannerAmount minimum(AEKey member, CompiledNetwork network, CycleComponent component, CycleSolver solver,
+        public PlannerAmount minimum(AEKey member, CompiledNetwork network, CycleComponent component, CycleSolver solver,
                 ECOCancellation cancellation) throws InterruptedException {
             PlannerAmount known = minimums.get(member);
             if (known != null) return known;

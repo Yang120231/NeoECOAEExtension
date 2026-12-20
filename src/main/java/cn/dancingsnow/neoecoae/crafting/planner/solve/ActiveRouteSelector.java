@@ -1,8 +1,6 @@
 package cn.dancingsnow.neoecoae.crafting.planner.solve;
 
-import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
-import it.unimi.dsi.fastutil.objects.Object2IntLinkedOpenHashMap;
-import it.unimi.dsi.fastutil.ints.IntArrayList;
+import appeng.api.crafting.IPatternDetails;
 import appeng.api.stacks.AEKey;
 import cn.dancingsnow.neoecoae.crafting.planner.ECOCancellation;
 import cn.dancingsnow.neoecoae.crafting.planner.component.CycleComponent;
@@ -14,13 +12,17 @@ import cn.dancingsnow.neoecoae.crafting.planner.graph.CraftingGraphNode;
 import cn.dancingsnow.neoecoae.crafting.planner.graph.CycleStructure;
 import cn.dancingsnow.neoecoae.crafting.planner.graph.SccComponent;
 import cn.dancingsnow.neoecoae.crafting.planner.graph.TarjanSccAnalyzer;
+import it.unimi.dsi.fastutil.objects.Object2IntLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import cn.dancingsnow.neoecoae.crafting.planner.solve.AcyclicSolveMetrics;
 
 /** Selects one actual producer route before numeric solving; the universe never decides cyclicity. */
 public final class ActiveRouteSelector {
@@ -67,8 +69,8 @@ public final class ActiveRouteSelector {
      */
     public Selection select(CraftingDependencyGraph universe, boolean avoidCycles,
             ECOCancellation cancellation) throws InterruptedException {
-        Map<AEKey, Integer> choices = new Object2IntLinkedOpenHashMap<>();
-        Map<AEKey, List<CompiledPattern>> candidatesByKey = new Object2ObjectLinkedOpenHashMap<>();
+        var choices = new Object2IntLinkedOpenHashMap<AEKey>(universe.nodes().size());
+        Map<AEKey, List<CompiledPattern>> candidatesByKey = new Object2ObjectLinkedOpenHashMap<>(universe.nodes().size());
         List<CompiledPattern> deferred = new ArrayList<>();
         for (AEKey key : universe.nodes().keySet()) {
             choices.put(key, 0);
@@ -93,7 +95,7 @@ public final class ActiveRouteSelector {
             return finish(choices, initial.sccs(), initial.graph(), deferred, false, cancellation);
         }
 
-        Set<List<Integer>> visited = new HashSet<>();
+        Set<List<Integer>> visited = new ObjectOpenHashSet<>();
         visited.add(choiceVector(universe, choices));
         ArrayDeque<SearchFrame> frames = new ArrayDeque<>();
         Analysis current = initial;
@@ -133,8 +135,8 @@ public final class ActiveRouteSelector {
     /** Build a route for one explicit producer, including a self-loop that cycle avoidance skipped. */
     public Selection selectWithPattern(CraftingDependencyGraph universe, AEKey key, CompiledPattern pattern,
             ECOCancellation cancellation) throws InterruptedException {
-        Map<AEKey, Integer> choices = new Object2IntLinkedOpenHashMap<>();
-        Map<AEKey, List<CompiledPattern>> candidatesByKey = new Object2ObjectLinkedOpenHashMap<>();
+        var choices = new Object2IntLinkedOpenHashMap<AEKey>(universe.nodes().size());
+        Map<AEKey, List<CompiledPattern>> candidatesByKey = new Object2ObjectLinkedOpenHashMap<>(universe.nodes().size());
         for (AEKey candidateKey : universe.nodes().keySet()) {
             choices.put(candidateKey, 0);
             candidatesByKey.put(candidateKey, fastCandidates(universe, candidateKey));
@@ -148,10 +150,95 @@ public final class ActiveRouteSelector {
 
     public Selection selectWithChoices(CraftingDependencyGraph universe, Map<AEKey, Integer> choices,
             ECOCancellation cancellation) throws InterruptedException {
-        Map<AEKey, List<CompiledPattern>> candidates = new Object2ObjectLinkedOpenHashMap<>();
-        for (AEKey key : universe.nodes().keySet()) candidates.put(key, fastCandidates(universe, key));
-        Analysis analysis = analyze(activeGraph(universe, choices, candidates, cancellation), cancellation);
-        return finish(choices, analysis.sccs(), analysis.graph(), List.of(), false, cancellation);
+        return selectWithChoices(universe, choices, cancellation, null);
+    }
+
+    public Selection selectWithChoices(CraftingDependencyGraph universe, Map<AEKey, Integer> choices,
+            ECOCancellation cancellation, AcyclicSolveMetrics metrics) throws InterruptedException {
+        long started = metrics == null ? 0L : System.nanoTime();
+        CraftingDependencyGraph active;
+        try {
+            if (metrics != null) metrics.activeGraphBuilds++;
+            Map<AEKey, List<CompiledPattern>> candidates = new Object2ObjectLinkedOpenHashMap<>(universe.nodes().size());
+            for (AEKey key : universe.nodes().keySet()) candidates.put(key, fastCandidates(universe, key));
+            active = activeGraph(universe, choices, candidates, cancellation);
+        } finally {
+            if (metrics != null) metrics.activeGraphNanos += System.nanoTime() - started;
+        }
+        Analysis analysis = analyze(active, cancellation, metrics);
+        return finish(choices, analysis.sccs(), analysis.graph(), List.of(), false, cancellation, metrics);
+    }
+
+    /**
+     * Speculative route only. A chosen secondary producer still consumes its real inputs.
+     * Incidental co-products remain available to JointOutputDemandQueue, but are not
+     * prerequisites. The caller must validate the firing order or retry the full graph.
+     */
+    public Selection selectMaterialRoute(CraftingDependencyGraph universe, ECOCancellation cancellation)
+            throws InterruptedException {
+        return selectMaterialRoute(universe, Map.of(), cancellation);
+    }
+
+    public Selection selectMaterialRoute(CraftingDependencyGraph universe, Map<AEKey, Integer> baseline,
+            ECOCancellation cancellation) throws InterruptedException {
+        var choices = new Object2IntLinkedOpenHashMap<AEKey>(baseline);
+        // A primary loop may have an independent source (e.g. electrolysis). Switch only
+        // affected views. A switch can expose a different loop upstream. Each pass
+        // advances at least one index, so this pass cannot oscillate between producers.
+        while (true) {
+            Selection selected = materialRoute(universe, choices, cancellation);
+            boolean changed = false;
+            for (var cycle : selected.cyclicComponents()) {
+                var members = Set.copyOf(cycle.members());
+                for (var key : cycle.members()) {
+                    cancellation.checkpoint();
+                    var offered = fastCandidates(universe, key);
+                    for (int i = choices.getInt(key) + 1; i < offered.size(); i++) {
+                        if (offered.get(i).inputs().stream().noneMatch(input -> members.contains(input.key()))) {
+                            choices.put(key, i);
+                            changed = true;
+                            break;
+                        }
+                    }
+                }
+            }
+            if (!changed) return selected;
+        }
+    }
+
+    /** Reclassify only dependencies reached from the goal. Feedback edges may originate
+     * at a returned key, so check the selected view of the pattern, not the edge source. */
+    private Selection materialRoute(CraftingDependencyGraph universe, Map<AEKey, Integer> choices,
+            ECOCancellation cancellation) throws InterruptedException {
+        Map<AEKey, CraftingGraphNode> nodes = new Object2ObjectLinkedOpenHashMap<>();
+        List<CraftingGraphEdge> edges = new ArrayList<>();
+        var pending = new ArrayDeque<AEKey>();
+        pending.add(universe.goal());
+        while (!pending.isEmpty()) {
+            cancellation.checkpoint();
+            var key = pending.removeFirst();
+            if (nodes.containsKey(key)) continue;
+            var selected = selectedView(universe, choices, key);
+            nodes.put(key, new CraftingGraphNode(key, selected == null ? List.of() : List.of(selected)));
+            for (var edge : universe.outgoing(key)) {
+                if (CycleStructure.kind(edge) == CycleStructure.EdgeKind.ORDERING) continue;
+                var owner = edge.pattern().producedKey();
+                if (edge.pattern() != (key.equals(owner) ? selected : selectedView(universe, choices, owner))) continue;
+                edges.add(edge);
+                pending.addLast(edge.requiredInput());
+            }
+        }
+        var graph = new CraftingDependencyGraph(universe.goal(), nodes, edges);
+        return finish(choices, tarjan.analyze(graph, cancellation), graph, List.of(), false, cancellation);
+    }
+
+    private static CompiledPattern selectedView(CraftingDependencyGraph universe, Map<AEKey, Integer> choices,
+            AEKey key) {
+        int index = choices.getOrDefault(key, 0);
+        for (var pattern : universe.nodes().get(key).candidatePatterns()) {
+            if (pattern.fastSupported() && index-- == 0) return pattern;
+        }
+        return null;
     }
 
     /**
@@ -166,23 +253,59 @@ public final class ActiveRouteSelector {
      * its own pattern's input, seeds, catalysts, returned containers) still forms its cycle component.
      */
     private Analysis analyze(CraftingDependencyGraph active, ECOCancellation cancellation) throws InterruptedException {
-        List<SccComponent> sccs = tarjan.analyze(active, cancellation);
-        Set<CraftingGraphEdge> dropped = new HashSet<>();
+        return analyze(active, cancellation, null);
+    }
+
+    private Analysis analyze(CraftingDependencyGraph active, ECOCancellation cancellation, AcyclicSolveMetrics metrics)
+            throws InterruptedException {
+        List<SccComponent> sccs = analyzeSccs(active, cancellation, metrics);
+        Set<CraftingGraphEdge> dropped = new ObjectOpenHashSet<>();
         for (SccComponent scc : sccs) {
             cancellation.checkpoint();
             if (scc.cyclic()) dropped.addAll(CycleStructure.redundantOrderingEdges(scc.members(), scc.internalEdges()));
         }
-        if (dropped.isEmpty()) return new Analysis(active, sccs);
+        if (dropped.isEmpty()) return new Analysis(active, sccs, sccs);
         List<CraftingGraphEdge> kept = new ArrayList<>(active.edges().size() - dropped.size());
         for (CraftingGraphEdge edge : active.edges()) if (!dropped.contains(edge)) kept.add(edge);
-        CraftingDependencyGraph pruned = new CraftingDependencyGraph(active.goal(), active.nodes(), kept);
-        return new Analysis(pruned, tarjan.analyze(pruned, cancellation));
+        long started = metrics == null ? 0L : System.nanoTime();
+        CraftingDependencyGraph pruned;
+        try {
+            if (metrics != null) metrics.prunedGraphBuilds++;
+            pruned = new CraftingDependencyGraph(active.goal(), active.nodes(), kept);
+        } finally {
+            if (metrics != null) metrics.prunedGraphNanos += System.nanoTime() - started;
+        }
+        return new Analysis(pruned, analyzeSccs(pruned, cancellation, metrics), sccs);
+    }
+
+    private List<SccComponent> analyzeSccs(CraftingDependencyGraph graph, ECOCancellation cancellation,
+            AcyclicSolveMetrics metrics) throws InterruptedException {
+        long started = metrics == null ? 0L : System.nanoTime();
+        try {
+            if (metrics != null) metrics.sccPasses++;
+            return tarjan.analyze(graph, cancellation);
+        } finally {
+            if (metrics != null) metrics.sccNanos += System.nanoTime() - started;
+        }
     }
 
     private static Selection finish(Map<AEKey, Integer> choices,
             List<SccComponent> sccs, CraftingDependencyGraph active, List<CompiledPattern> deferred,
             boolean budgetExhausted, ECOCancellation cancellation) throws InterruptedException {
-        CondensationGraph condensation = CondensationGraph.build(active, sccs, cancellation);
+        return finish(choices, sccs, active, deferred, budgetExhausted, cancellation, null);
+    }
+
+    private static Selection finish(Map<AEKey, Integer> choices,
+            List<SccComponent> sccs, CraftingDependencyGraph active, List<CompiledPattern> deferred,
+            boolean budgetExhausted, ECOCancellation cancellation, AcyclicSolveMetrics metrics) throws InterruptedException {
+        long started = metrics == null ? 0L : System.nanoTime();
+        CondensationGraph condensation;
+        try {
+            if (metrics != null) metrics.condensationBuilds++;
+            condensation = CondensationGraph.build(active, sccs, cancellation);
+        } finally {
+            if (metrics != null) metrics.condensationNanos += System.nanoTime() - started;
+        }
         List<CycleComponent> cycles = condensation.cycles();
         return new Selection(cycles.isEmpty() && !budgetExhausted, choices, condensation,
             cycles, deferred, budgetExhausted);
@@ -243,7 +366,7 @@ public final class ActiveRouteSelector {
             throws InterruptedException {
         if (start.equals(goal)) return true;
         ArrayDeque<AEKey> queue = new ArrayDeque<>();
-        Set<AEKey> seen = new HashSet<>();
+        Set<AEKey> seen = new ObjectOpenHashSet<>();
         queue.add(start);
         seen.add(start);
         while (!queue.isEmpty()) {
@@ -297,7 +420,7 @@ public final class ActiveRouteSelector {
     }
 
     private static List<Integer> choiceVector(CraftingDependencyGraph universe, Map<AEKey, Integer> choices) {
-        List<Integer> vector = new IntArrayList(universe.nodes().size());
+        List<Integer> vector = new ArrayList<>(universe.nodes().size());
         for (AEKey key : universe.nodes().keySet()) vector.add(choices.getOrDefault(key, 0));
         return vector;
     }
@@ -311,7 +434,7 @@ public final class ActiveRouteSelector {
     private static CraftingDependencyGraph activeGraph(CraftingDependencyGraph universe,
             Map<AEKey, Integer> choices, Map<AEKey, List<CompiledPattern>> candidatesByKey,
             ECOCancellation cancellation) throws InterruptedException {
-        Map<AEKey, CraftingGraphNode> nodes = new Object2ObjectLinkedOpenHashMap<>();
+        Map<AEKey, CraftingGraphNode> nodes = new Object2ObjectLinkedOpenHashMap<>(universe.nodes().size());
         List<CraftingGraphEdge> edges = new ArrayList<>();
         for (AEKey key : universe.nodes().keySet()) {
             cancellation.checkpoint();
@@ -339,7 +462,160 @@ public final class ActiveRouteSelector {
             .filter(CompiledPattern::fastSupported).toList();
     }
 
-    private record Analysis(CraftingDependencyGraph graph, List<SccComponent> sccs) { }
+    /**
+     * A solve-local cache of the numeric retry's cycle guard, never an externally published Selection.
+     * Rows are indexed by producer view, not edge source: secondary-output edges can start at another key.
+     */
+    public static final class RetryCheck {
+        private final CraftingDependencyGraph universe;
+        private final Set<IPatternDetails> deferred;
+        private final AcyclicSolveMetrics metrics;
+        private final ActiveRouteSelector selector = new ActiveRouteSelector();
+        private final Map<AEKey, List<CompiledPattern>> candidates = new Object2ObjectLinkedOpenHashMap<>();
+        private final Map<AEKey, CraftingGraphNode> nodes = new Object2ObjectLinkedOpenHashMap<>();
+        private final Map<AEKey, List<CraftingGraphEdge>> rows = new Object2ObjectLinkedOpenHashMap<>();
+        private final Map<IPatternDetails, Set<AEKey>> views = new HashMap<>();
+        private final Object2IntOpenHashMap<AEKey> componentByKey = new Object2IntOpenHashMap<>();
+        private final Set<AEKey> cyclicKeys = new ObjectOpenHashSet<>();
+        private boolean analyzed;
+        private boolean ordered;
+        private boolean requiresCycle;
+
+        public RetryCheck(CraftingDependencyGraph universe, Set<IPatternDetails> deferred,
+                AcyclicSolveMetrics metrics, ECOCancellation cancellation) throws InterruptedException {
+            this.universe = universe;
+            this.deferred = deferred;
+            this.metrics = metrics;
+            componentByKey.defaultReturnValue(-1);
+            for (AEKey key : universe.nodes().keySet()) {
+                cancellation.checkpoint();
+                List<CompiledPattern> choices = fastCandidates(universe, key);
+                candidates.put(key, choices);
+                for (CompiledPattern pattern : choices) {
+                    views.computeIfAbsent(pattern.details(), ignored -> new ObjectOpenHashSet<>()).add(key);
+                }
+            }
+        }
+
+        public boolean requiresCycle(Map<AEKey, Integer> choices, ECOCancellation cancellation) throws InterruptedException {
+            try {
+                return check(choices, cancellation);
+            } catch (InterruptedException | RuntimeException failure) {
+                // A checkpoint may interrupt a partially updated row set or SCC analysis.
+                analyzed = false;
+                nodes.clear();
+                rows.clear();
+                throw failure;
+            }
+        }
+
+        private boolean check(Map<AEKey, Integer> choices, ECOCancellation cancellation) throws InterruptedException {
+            long started = metrics == null ? 0L : System.nanoTime();
+            CraftingDependencyGraph active;
+            try {
+                Set<AEKey> affected = new ObjectOpenHashSet<>();
+                for (var entry : candidates.entrySet()) {
+                    cancellation.checkpoint();
+                    AEKey key = entry.getKey();
+                    List<CompiledPattern> available = entry.getValue();
+                    int choice = choices.getOrDefault(key, 0);
+                    if (choice >= available.size()) choice = available.size() - 1;
+                    CompiledPattern selected = choice < 0 ? null : available.get(choice);
+                    CraftingGraphNode oldNode = nodes.get(key);
+                    CompiledPattern previous = oldNode == null || oldNode.candidatePatterns().isEmpty()
+                        ? null : oldNode.candidatePatterns().get(0);
+                    if (oldNode == null || previous != selected) {
+                        nodes.put(key, new CraftingGraphNode(key, selected == null ? List.of() : List.of(selected)));
+                        affected.add(key);
+                        // Changing a physical pattern's offered primary view changes its siblings' anchors too.
+                        if (previous != null) affected.addAll(views.get(previous.details()));
+                        if (selected != null) affected.addAll(views.get(selected.details()));
+                    }
+                }
+                boolean reusable = analyzed && ordered;
+                for (AEKey key : affected) {
+                    cancellation.checkpoint();
+                    if (cyclicKeys.contains(key)) reusable = false;
+                    List<CraftingGraphEdge> previous = rows.getOrDefault(key, List.of());
+                    // Preserve every internal edge of the RAW SCCs, including ordering edges later pruned.
+                    // Pruned SCCs alone cannot certify that an old ordering ring stays non-material.
+                    if (reusable) for (CraftingGraphEdge edge : previous) {
+                        if (componentByKey.getInt(edge.producer()) == componentByKey.getInt(edge.requiredInput())) {
+                            reusable = false;
+                            break;
+                        }
+                    }
+                    CraftingGraphNode node = nodes.get(key);
+                    List<CraftingGraphEdge> next = node.candidatePatterns().isEmpty() ? List.of()
+                        : patternEdges(key, node.candidatePatterns().get(0), nodes);
+                    if (reusable) for (CraftingGraphEdge edge : next) {
+                        if (!followsOrder(edge)) {
+                            reusable = false;
+                            break;
+                        }
+                    }
+                    rows.put(key, next);
+                }
+                if (metrics != null) {
+                    metrics.edgeRowsReused += candidates.size() - affected.size();
+                    metrics.edgeRowsRebuilt += affected.size();
+                }
+                if (analyzed && (affected.isEmpty() || reusable)) {
+                    if (metrics != null) metrics.graphCacheHits++;
+                    return requiresCycle;
+                }
+                if (metrics != null) {
+                    if (analyzed) metrics.graphInvalidations++;
+                    metrics.activeGraphBuilds++;
+                }
+                Map<AEKey, CraftingGraphNode> activeNodes = new Object2ObjectLinkedOpenHashMap<>(nodes);
+                List<CraftingGraphEdge> edges = new ArrayList<>();
+                // Match activeGraph's original node/edge order even when rows were updated out of order.
+                for (AEKey key : candidates.keySet()) {
+                    cancellation.checkpoint();
+                    edges.addAll(rows.get(key));
+                }
+                for (CraftingGraphEdge edge : edges) {
+                    activeNodes.putIfAbsent(edge.producer(), new CraftingGraphNode(edge.producer(), List.of()));
+                    activeNodes.putIfAbsent(edge.requiredInput(), new CraftingGraphNode(edge.requiredInput(), List.of()));
+                }
+                active = new CraftingDependencyGraph(universe.goal(), activeNodes, edges);
+            } finally {
+                if (metrics != null) metrics.activeGraphNanos += System.nanoTime() - started;
+            }
+            Analysis analysis = selector.analyze(active, cancellation, metrics);
+            Selection selection = finish(choices, analysis.sccs(), analysis.graph(), List.of(), false, cancellation, metrics);
+            requiresCycle = selection.cyclicComponents().stream()
+                .filter(cycle -> cycle.patterns().stream().anyMatch(pattern -> pattern.outputs().stream()
+                    .anyMatch(output -> !output.what().equals(pattern.producedKey()))))
+                .flatMap(cycle -> cycle.patterns().stream())
+                .anyMatch(pattern -> !deferred.contains(pattern.details()));
+            componentByKey.clear();
+            cyclicKeys.clear();
+            for (SccComponent scc : analysis.rawSccs()) {
+                cancellation.checkpoint();
+                for (AEKey key : scc.members()) componentByKey.put(key, scc.componentId());
+                if (scc.cyclic()) cyclicKeys.addAll(scc.members());
+            }
+            // Tarjan currently numbers SCCs in reverse topological order. Verify that property before reuse.
+            ordered = true;
+            for (CraftingGraphEdge edge : active.edges()) {
+                cancellation.checkpoint();
+                if (componentByKey.getInt(edge.producer()) != componentByKey.getInt(edge.requiredInput())
+                        && !followsOrder(edge)) ordered = false;
+            }
+            analyzed = true;
+            return requiresCycle;
+        }
+
+        private boolean followsOrder(CraftingGraphEdge edge) {
+            int from = componentByKey.getInt(edge.producer());
+            int to = componentByKey.getInt(edge.requiredInput());
+            return to >= 0 && from > to;
+        }
+    }
+
+    private record Analysis(CraftingDependencyGraph graph, List<SccComponent> sccs, List<SccComponent> rawSccs) { }
     private record CandidateBranches(List<ChoiceChange> changes, boolean budgetExhausted) { }
     private record Precheck(boolean definitelyCyclic, boolean budgetExhausted) { }
     private record ChoiceChange(AEKey key, int previousChoice, int nextChoice) { }

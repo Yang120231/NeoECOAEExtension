@@ -42,20 +42,9 @@ final class ECOCraftingFastPathDispatcher {
         this.accounting = accounting;
     }
 
-    boolean supportsBatch(ICraftingProvider provider) {
-        return ECOFastPathFacade.supports(provider);
-    }
-
     @Nullable
     java.math.BigInteger tryExactDispatch(ECOCraftingDispatchRequest request, ICraftingProvider provider,
             double singlePower, IEnergyService energyService, Consumer<ICraftingProvider> recordAttempt) {
-        return tryExactDispatch(request, provider, singlePower, energyService, recordAttempt, null);
-    }
-
-    @Nullable
-    java.math.BigInteger tryExactDispatch(ECOCraftingDispatchRequest request, ICraftingProvider provider,
-            double singlePower, IEnergyService energyService, Consumer<ICraftingProvider> recordAttempt,
-            @Nullable Long dispatchLimit) {
         if (!request.job().exactOrder
                 || !(request.inventory() instanceof cn.dancingsnow.neoecoae.api.me.bigorder.ECOExactInventory inventory)) {
             exactDiagnostic(request, provider, "not-an-exact-inventory", null);
@@ -67,8 +56,7 @@ final class ECOCraftingFastPathDispatcher {
             return null;
         }
         var initialRequest = request.job().tasks.get(request.pattern()).remainingQuantity();
-        var requested = dispatchLimit == null ? initialRequest
-            : initialRequest.min(PlannerAmount.of(dispatchLimit));
+        var requested = initialRequest.min(PlannerAmount.of(request.allowedCrafts()));
         exactDiagnostic(request, provider, "requested", requested);
         var runtime = request.job().executionRuntime;
         if (runtime != null) requested = runtime.exactAllowance(request.candidate(), requested);

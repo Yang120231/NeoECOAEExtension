@@ -32,6 +32,12 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import cn.dancingsnow.neoecoae.crafting.planner.solve.AcyclicCraftingSolver;
+import cn.dancingsnow.neoecoae.crafting.planner.solve.ComponentPlanner;
+import cn.dancingsnow.neoecoae.crafting.planner.solve.ECOPlanMaterialValidator;
+import cn.dancingsnow.neoecoae.crafting.planner.solve.ExternalDemandPlanner;
+import cn.dancingsnow.neoecoae.crafting.planner.solve.PlannerInventorySnapshot;
+import cn.dancingsnow.neoecoae.crafting.planner.solve.SolveState;
 
 /** Bounded joint firing optimization followed by physical, demand-attributed DAG replay. */
 public final class JointRouteOptimizer {
@@ -129,7 +135,8 @@ public final class JointRouteOptimizer {
         // Presence closure removes seed-free and unavailable branches without asserting numeric feasibility.
         Set<AEKey> available = new LinkedHashSet<>(network.emittable());
         available.remove(network.goal());
-        for (var entry : inventory.toKeyCounter()) if (!entry.getKey().equals(network.goal())) available.add(entry.getKey());
+        for (AEKey key : inventory.amounts().keySet()) if (!key.equals(network.goal())) available.add(key);
+        for (AEKey key : inventory.unboundedKeys()) if (!key.equals(network.goal())) available.add(key);
         Set<CompiledPattern> reachable = new LinkedHashSet<>();
         boolean changed;
         do {
@@ -173,7 +180,7 @@ public final class JointRouteOptimizer {
             column.values().removeIf(value -> value.signum() == 0);
             net.add(column);
         }
-        SolveState stock = new SolveState(inventory);
+        inventory.requireValidStock();
         boolean[] imports = new boolean[keys.size()];
         PlannerAmount[] initial = new PlannerAmount[keys.size()];
         PlannerAmount[] target = new PlannerAmount[keys.size()];
@@ -182,7 +189,7 @@ public final class JointRouteOptimizer {
         for (var key : keys.entrySet()) {
             boolean goal = key.getKey().equals(network.goal());
             imports[key.getValue()] = !goal && (network.emittable().contains(key.getKey()) || inventory.isUnbounded(key.getKey()));
-            initial[key.getValue()] = goal ? PlannerAmount.ZERO : stock.stored.get(key.getKey());
+            initial[key.getValue()] = goal ? PlannerAmount.ZERO : inventory.storedAmount(key.getKey());
         }
         // Reserve the rest of this phase for concrete replay even if quantity optimization exhausts its slice.
         ECOCancellation quantities = new ECOPlanningBudget(cancellation, firstFeasible ? 700_000 : 30_000,
@@ -232,10 +239,11 @@ public final class JointRouteOptimizer {
             }
         }
         if (state == null
-                || ECOPlanMaterialValidator.firstDeficit(state, network.goal(), amount, inventory.toKeyCounter(), network) != null)
+                || ECOPlanMaterialValidator.firstDeficit(state, network.goal(), amount, network, false) != null)
             return null;
-        state.executionProvenance().requireComplete();
-        if (state.executionProvenance().hasPatternCycle(state.patternTimes.keySet(), cancellation)) return null;
+        var provenance = state.executionProvenance();
+        provenance.requireComplete();
+        if (provenance.hasPatternCycle(state.patternTimes.keySet(), cancellation)) return null;
         if (!activatedFiringsCovered(network, state, patterns, cancellation)) return null;
         ECOPlanTrace trace = new ECOPlanTrace();
         trace.addDiagnostic(new PlannerDiagnostic(PlannerDiagnostic.Code.JOINT_ROUTE_OPTIMIZED,
@@ -263,7 +271,8 @@ public final class JointRouteOptimizer {
             Set<AEKey> goals, ECOCancellation cancellation) throws InterruptedException {
         Map<AEKey, Integer> ranks = new LinkedHashMap<>();
         network.emittable().forEach(key -> ranks.put(key, 0));
-        for (var entry : inventory.toKeyCounter()) if (entry.getLongValue() > 0) ranks.put(entry.getKey(), 0);
+        inventory.amounts().forEach((key, quantity) -> { if (quantity.signum() > 0) ranks.put(key, 0); });
+        inventory.unboundedKeys().forEach(key -> ranks.put(key, 0));
         boolean changed;
         do {
             changed = false;
@@ -364,9 +373,8 @@ public final class JointRouteOptimizer {
         var goal = MaterialDemand.goal(network.goal(), PlannerAmount.of(amount));
         state.provenance.register(goal);
         state.provenance.allocate(goal, goal.key(), new MaterialSource.CycleOutput(0), goal.amount());
-        state.bytes = PlannerAmount.of(demand.size()).multiply(8).add(cost(state));
-        demand.forEach((key, count) -> state.bytes = state.bytes.add(PlannerAmount.stackBytes(count, key.getAmountPerByte())));
-        if (ECOPlanMaterialValidator.firstDeficit(state, network.goal(), amount, inventory.toKeyCounter(), network) != null) return null;
+        state.recalculateBytes(demand);
+        if (ECOPlanMaterialValidator.firstDeficit(state, network.goal(), amount, network, false) != null) return null;
         state.executionProvenance().requireComplete();
         var result = new ComponentPlanningResult(Map.of(network.goal(), PlannerAmount.of(amount)), state.usedAmounts(),
             0, ComponentPlanningResult.Type.CYCLIC, ComponentPlanningResult.Status.PLANNED, firings.keySet(), firings.keySet(),
@@ -463,6 +471,10 @@ public final class JointRouteOptimizer {
         // Consumed-output advertised support was checked by orderedProposal. Hidden coproduct feedback
         // stays on the existing component path, whose input-slot attribution is more expressive.
         return true;
+    }
+
+    public static boolean ordinaryConsumables(CompiledPattern pattern) {
+        return safe(pattern, false);
     }
 
     private static boolean safe(CompiledPattern pattern, boolean allowOrdered) {
@@ -608,13 +620,12 @@ public final class JointRouteOptimizer {
         state.provenance.register(goal);
         state.consumeCrafted(goal, goal.key(), goal.amount());
         state.demand.merge(goal.key(), goal.amount(), PlannerAmount::add);
-        state.bytes = PlannerAmount.of(state.demand.size()).multiply(8L).add(cost(state));
-        state.demand.forEach((key, count) -> state.bytes = state.bytes.add(PlannerAmount.stackBytes(count, key.getAmountPerByte())));
+        state.recalculateBytes(state.demand);
         return state;
     }
 
-    static PlannerAmount cost(SolveState state) {
-        return state.plannerPatternTimes().values().stream().reduce(PlannerAmount.ZERO, PlannerAmount::add);
+    public static PlannerAmount cost(SolveState state) {
+        return state.totalFirings();
     }
 
     private static PlanningStatus executionStatus(SolveState state) {

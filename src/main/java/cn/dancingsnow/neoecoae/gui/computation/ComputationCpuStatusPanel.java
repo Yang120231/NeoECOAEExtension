@@ -1,6 +1,7 @@
 package cn.dancingsnow.neoecoae.gui.computation;
 
-import cn.dancingsnow.neoecoae.gui.crafting.CraftingListCard;
+import appeng.api.stacks.GenericStack;
+import appeng.integration.modules.emi.EmiStackHelper;
 import cn.dancingsnow.neoecoae.crafting.display.processing.ECOProcessingMachineActions;
 import cn.dancingsnow.neoecoae.crafting.display.processing.ECOProcessingProgress;
 
@@ -8,9 +9,6 @@ import appeng.api.client.AEKeyRendering;
 import appeng.api.networking.crafting.ICraftingCPU;
 import appeng.me.cluster.implementations.CraftingCPUCluster;
 import appeng.api.stacks.AEKey;
-import appeng.api.stacks.AEItemKey;
-import appeng.api.stacks.AEFluidKey;
-import dev.emi.emi.api.stack.EmiStack;
 import appeng.api.util.AEColor;
 import appeng.api.config.TerminalStyle;
 import appeng.core.localization.ButtonToolTips;
@@ -644,12 +642,7 @@ final class ComputationCpuStatusPanel extends BindableValue<CompoundTag> {
         var item = hit == itemHit ? itemAt((float) mouseX, (float) mouseY)
             : hit == taskHit ? taskAt((float) mouseX, (float) mouseY) : null;
         if (item == null) return super.getXEIIngredientOverMouse(mouseX, mouseY);
-        if (item.key() instanceof AEItemKey key) return EmiStack.of(key.toStack());
-        if (item.key() instanceof AEFluidKey key) {
-            var stack = key.toStack(1);
-            return EmiStack.of(stack.getFluid(), stack.getTag(), stack.getAmount());
-        }
-        return null;
+        return EmiStackHelper.toEmiStack(new GenericStack(item.key(), 1));
     }
 
     private ComputationCpuItemEntry itemAt(float mouseX, float mouseY) {
@@ -759,8 +752,12 @@ final class ComputationCpuStatusPanel extends BindableValue<CompoundTag> {
         // Elapsed time of the selected job, in the header space between the logo and the line's raised step.
         String elapsed = selected == null || selected.status().equals("idle") || selected.elapsed() <= 0 ? "--"
             : DurationFormatUtils.formatDuration(TimeUnit.NANOSECONDS.toMillis(selected.elapsed()), GuiText.ETAFormat.getLocal());
-        ComputationCpuSelector.fittedText(context, font,
-            Component.translatable("gui.neoecoae.computation.status.time", elapsed).getString(),
+        var time = Component.translatable("gui.neoecoae.computation.status.time", elapsed);
+        boolean hasTarget = selected != null && selected.output() != null && !selected.status().equals("idle");
+        if (hasTarget) {
+            time.append(String.format(Locale.ROOT, "  %.1f%%", selected.progress() * 100));
+        }
+        ComputationCpuSelector.fittedText(context, font, time.getString(),
             x + TIME_X, y + TIME_Y, TIME_WIDTH, 1.25F, TEXT_LIGHT);
         // Switch complete acknowledged pages together with the rows used for hit testing.
         cpuPage.advance();
@@ -779,6 +776,11 @@ final class ComputationCpuStatusPanel extends BindableValue<CompoundTag> {
         }
         context.enableScissor(x + ITEM_X, y + LIST_Y, ITEM_COLS * ITEM_COLUMN_STRIDE - 1, rows * ITEM_STRIDE - 1);
         try {
+            if (itemTotal == 0 && hasTarget) {
+                key(context, selected.output(), x + ITEM_X + ITEM_WIDTH - 19, y + LIST_Y + 3, 1.0F);
+                drawItemDescription(context, font, List.of(GuiText.Crafting.text(selected.amount(selected.requested(), false))),
+                        x + ITEM_X, y + LIST_Y);
+            }
             for (int index = 0; index < itemPage.size(); index++) {
                 double row = itemPage.row(index);
                 if (row > -1 && row < rows) drawItem(context, font, withProcessing(itemPage.get(index)),
