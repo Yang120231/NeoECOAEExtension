@@ -7,6 +7,7 @@ import appeng.api.stacks.AEFluidKey;
 import appeng.api.storage.StorageHelper;
 import appeng.api.util.AECableType;
 import cn.dancingsnow.neoecoae.blocks.ECOLargeIntegratedWorkingStationSmartCoolingModule;
+import cn.dancingsnow.neoecoae.config.NEConfig;
 import cn.dancingsnow.neoecoae.gui.common.FluidHatchUI;
 import cn.dancingsnow.neoecoae.gui.workstation.SmartCoolingModuleUI;
 import cn.dancingsnow.neoecoae.multiblock.calculator.NEIntegratedWorkingStationClusterCalculator;
@@ -68,12 +69,15 @@ public class ECOLargeIntegratedWorkingStationInputHatchBlockEntity
     }
 
     public void setMarkedCoolant(FluidStack fluid) {
-        if (!fluid.isEmpty() && !isCoolant(fluid)) return;
-        FluidStack selected = fluid.isEmpty() ? FluidStack.EMPTY : NEStacks.withAmount(fluid, 1);
-        if (FluidStack.areFluidStackTagsEqual(markedCoolant, selected)
-            && NEStacks.sameFluid(markedCoolant, selected) && markedCoolant.getAmount() == selected.getAmount()) return;
-        markedCoolant = selected;
-        returnUnmarkedCoolant = selected.isEmpty() && !tank.isEmpty();
+        if (!fluid.isEmpty() && !isCoolant(fluid)) {
+            return;
+        }
+        nextCoolantPullTick = 0;
+        if (NEStacks.sameFluid(markedCoolant, fluid)) {
+            return;
+        }
+        markedCoolant = fluid.isEmpty() ? FluidStack.EMPTY : NEStacks.withAmount(fluid, 1);
+        returnUnmarkedCoolant = markedCoolant.isEmpty() && !tank.isEmpty();
         setChanged();
         markForUpdate();
     }
@@ -116,12 +120,13 @@ public class ECOLargeIntegratedWorkingStationInputHatchBlockEntity
     }
 
     public void tick(Level level, BlockPos pos, BlockState state) {
-        if (level.isClientSide) return;
+        if (level.isClientSide) {
+            return;
+        }
         if (isSmartCoolingModule()) {
             long now = level.getGameTime();
             if (now >= nextCoolantPullTick) {
-                nextCoolantPullTick = now + SMART_COOLING_PULL_INTERVAL;
-                pullNetworkCoolant();
+                pullNetworkCoolant(now);
             }
             return;
         }
@@ -142,39 +147,65 @@ public class ECOLargeIntegratedWorkingStationInputHatchBlockEntity
         }
     }
 
-    private void pullNetworkCoolant() {
+    private void pullNetworkCoolant(long now) {
         if (returnUnmarkedCoolant && tank.isEmpty()) {
             returnUnmarkedCoolant = false;
             setChanged();
         }
-        if (markedCoolant.isEmpty() && !returnUnmarkedCoolant) return;
+        if (markedCoolant.isEmpty() && !returnUnmarkedCoolant) {
+            return;
+        }
         var cluster = getCluster();
-        if (cluster == null || cluster.getController() == null || !getMainNode().isActive()) return;
+        if (cluster == null || cluster.isDestroyed() || cluster.getSmartCoolingController() != this) {
+            return;
+        }
+        // Use the workstation's storage connection, just like its processing inputs.
         var controller = cluster.getController();
-        var grid = getMainNode().getGrid();
-        if (grid == null) return;
+        if (controller == null || !controller.isFormed() || !controller.getMainNode().isActive()) {
+            return;
+        }
+        var grid = controller.getMainNode().getGrid();
+        if (grid == null) {
+            return;
+        }
+        nextCoolantPullTick = now + SMART_COOLING_PULL_INTERVAL;
         var inventory = grid.getStorageService().getInventory();
+        var source = IActionSource.ofMachine(controller);
         if (!tank.isEmpty() && (returnUnmarkedCoolant || !NEStacks.sameFluid(tank.getFluid(), markedCoolant))) {
-            long returned = inventory.insert(AEFluidKey.of(tank.getFluid()), tank.getFluidAmount(),
-                Actionable.MODULATE, IActionSource.ofMachine(this));
-            if (returned < 0 || returned > tank.getFluidAmount()) throw new IllegalStateException("Invalid coolant return amount");
-            if (returned > 0) tank.drain((int) returned, IFluidHandler.FluidAction.EXECUTE);
-            if (!tank.isEmpty()) return;
+            long returned = inventory.insert(AEFluidKey.of(tank.getFluid()), tank.getFluidAmount(), Actionable.MODULATE, source);
+            if (returned < 0 || returned > tank.getFluidAmount()) {
+                throw new IllegalStateException("Invalid coolant return amount");
+            }
+            if (returned > 0) {
+                tank.drain((int) returned, IFluidHandler.FluidAction.EXECUTE);
+            }
+            if (!tank.isEmpty()) {
+                return;
+            }
         }
         if (returnUnmarkedCoolant) {
             returnUnmarkedCoolant = false;
             setChanged();
         }
-        if (markedCoolant.isEmpty() || !controller.isActiveCooling() || tank.getSpace() <= 0) return;
-        int threshold = JdkCompat.clamp(cn.dancingsnow.neoecoae.config.NEConfig.smartCoolingRefillThresholdPercent, 1, 100);
-        if ((long) tank.getFluidAmount() * 100 >= (long) tank.getCapacity() * threshold) return;
-        AEFluidKey selected = AEFluidKey.of(markedCoolant);
+        if (markedCoolant.isEmpty() || !controller.isActiveCooling() || tank.getSpace() <= 0) {
+            return;
+        }
+        int threshold = JdkCompat.clamp(NEConfig.smartCoolingRefillThresholdPercent, 1, 100);
+        if ((long) tank.getFluidAmount() * 100 >= (long) tank.getCapacity() * threshold) {
+            return;
+        }
+        var selected = AEFluidKey.of(markedCoolant);
         int space = tank.fill(selected.toStack(tank.getSpace()), IFluidHandler.FluidAction.SIMULATE);
-        if (space <= 0) return;
-        long extracted = StorageHelper.poweredExtraction(grid.getEnergyService(), inventory, selected,
-            space, IActionSource.ofMachine(this));
-        if (extracted < 0 || extracted > space) throw new IllegalStateException("Invalid coolant extraction amount");
-        if (extracted > 0) tank.fill(selected.toStack((int) extracted), IFluidHandler.FluidAction.EXECUTE);
+        if (space <= 0) {
+            return;
+        }
+        long extracted = StorageHelper.poweredExtraction(grid.getEnergyService(), inventory, selected, space, source);
+        if (extracted < 0 || extracted > space) {
+            throw new IllegalStateException("Invalid coolant extraction amount");
+        }
+        if (extracted > 0) {
+            tank.fill(selected.toStack((int) extracted), IFluidHandler.FluidAction.EXECUTE);
+        }
     }
 
     public ModularUI createUI(Player player) {

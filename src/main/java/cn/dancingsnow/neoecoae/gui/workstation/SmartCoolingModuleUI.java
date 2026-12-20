@@ -12,6 +12,7 @@ import cn.dancingsnow.neoecoae.gui.common.AE2TextButton;
 import cn.dancingsnow.neoecoae.gui.common.AE2TextField;
 import cn.dancingsnow.neoecoae.gui.common.ECOModularUI;
 import cn.dancingsnow.neoecoae.gui.common.HostElements;
+import cn.dancingsnow.neoecoae.gui.common.RealSlotQuickMove;
 import cn.dancingsnow.neoecoae.gui.theme.AETextures;
 import cn.dancingsnow.neoecoae.gui.theme.ECOIcon;
 import cn.dancingsnow.neoecoae.platform.JdkCompat;
@@ -34,6 +35,8 @@ import cn.dancingsnow.neoecoae.platform.ui.runtime.gui.ui.event.UIEvent;
 import cn.dancingsnow.neoecoae.platform.ui.runtime.gui.ui.event.UIEvents;
 import cn.dancingsnow.neoecoae.platform.ui.runtime.gui.ui.rendering.GUIContext;
 import cn.dancingsnow.neoecoae.platform.ui.runtime.layout.TaffyPosition;
+import com.lowdragmc.lowdraglib.gui.ingredient.IGhostIngredientTarget;
+import com.lowdragmc.lowdraglib.gui.ingredient.Target;
 import com.lowdragmc.lowdraglib.gui.widget.PhantomFluidWidget;
 import java.util.List;
 import java.util.Locale;
@@ -42,12 +45,14 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.fluids.FluidUtil;
 
 /** The panel and all movable sprites share the 256 x 256 cooling atlas. */
 public final class SmartCoolingModuleUI {
@@ -84,7 +89,7 @@ public final class SmartCoolingModuleUI {
     }
 
     public static ModularUI create(ECOLargeIntegratedWorkingStationInputHatchBlockEntity host, Player player) {
-        return ECOModularUI.create(createRoot(host, player), player);
+        return RealSlotQuickMove.install(ECOModularUI.create(createRoot(host, player), player));
     }
 
     static UIElement createRoot(ECOLargeIntegratedWorkingStationInputHatchBlockEntity host) {
@@ -249,81 +254,86 @@ public final class SmartCoolingModuleUI {
         return root;
     }
 
-    /** Marked coolant filter: a phantom slot synchronized as a tag, edited only through the server RPC. */
-    private static final class MarkedCoolantSlot extends UIElement
-        implements com.lowdragmc.lowdraglib.gui.ingredient.IGhostIngredientTarget {
-        private final RPCEmitter click;
-        private final NativePhantom phantom;
+    private static final class MarkedCoolantSlot extends UIElement implements IGhostIngredientTarget {
+        private final BindableValue<CompoundTag> marked = new BindableValue<>(new CompoundTag());
+        private final PhantomFluidWidget phantom;
 
         private MarkedCoolantSlot(ECOLargeIntegratedWorkingStationInputHatchBlockEntity host, Player player) {
             setId("coolant-filter");
-            style(style -> style.backgroundTexture(AETextures.slotWithFrame()));
-            phantom = new NativePhantom(host, fluid -> {
-                if (canEdit(host, player, this)) {
-                    host.setMarkedCoolant(fluid.isEmpty() ? FluidStack.EMPTY
-                        : new FluidStack(fluid.getFluid(), 1, fluid.getTag()));
+            style(style -> style.backgroundTexture(IGuiTexture.EMPTY));
+            marked.bind(DataBindingBuilder.tagS2C(() -> host.getMarkedCoolant().writeToNBT(new CompoundTag())).build());
+            marked.setDisplay(false);
+            addChild(marked);
+
+            var click = addRPCEvent(RPCEventBuilder.simple(Integer.class, button -> {
+                if (button != null && (button == 0 || button == 1) && canEdit(host, player, this)) {
+                    markCoolant(host, player, button);
+                }
+            }));
+            addEventListener(UIEvents.MOUSE_DOWN, event -> {
+                if (event.button == 0 || event.button == 1) {
+                    click.send(event.button);
+                    event.stopImmediatePropagation();
                 }
             });
-            phantom.setAllowClickFilled(false).setAllowClickDrained(false);
-            phantom.setShowAmount(false).setDrawHoverOverlay(false).setDrawHoverTips(false);
+
+            // Only ingredient drops use LDLib. The server reads buckets from the player's menu.
+            phantom = new PhantomFluidWidget(
+                    null, 0, 0, 0, 18, 18,
+                    com.lowdragmc.lowdraglib.side.fluid.FluidStack::empty,
+                    fluid -> {
+                        if (fluid != null && !fluid.isEmpty()) {
+                            host.setMarkedCoolant(new FluidStack(fluid.getFluid(), 1, fluid.getTag()));
+                        }
+                    }
+            ) {
+                @Override
+                public void drawInBackground(GuiGraphics graphics, int mouseX, int mouseY, float ticks) {}
+
+                @Override
+                public void handleClientAction(int id, FriendlyByteBuf buffer) {
+                    if (id == 2 && canEdit(host, player, MarkedCoolantSlot.this)) {
+                        super.handleClientAction(id, buffer);
+                    }
+                }
+            };
+            phantom.setDrawHoverTips(false).setDrawHoverOverlay(false);
             addWidget(phantom);
-            click = addRPCEvent(RPCEventBuilder.simple(Integer.class, button -> {
-                if (button == null || button < 0 || button > 1 || !canEdit(host, player, this)) return;
-                markCoolant(host, player, button);
-            }));
         }
 
         @Override
-        public List<com.lowdragmc.lowdraglib.gui.ingredient.Target> getPhantomTargets(Object ingredient) {
+        public List<Target> getPhantomTargets(Object ingredient) {
             return phantom.getPhantomTargets(ingredient);
+        }
+
+        private FluidStack value() {
+            var tag = marked.getValue();
+            return tag == null || tag.isEmpty() ? FluidStack.EMPTY : FluidStack.loadFluidStackFromNBT(tag);
         }
 
         @Override
         protected void onHoverTooltips(UIEvent event) {
             var lines = new java.util.ArrayList<Component>();
             lines.add(tr("marked_coolant").withStyle(ChatFormatting.YELLOW));
-            var fluid = phantom.getLastPhantomStack();
-            if (fluid != null && !fluid.isEmpty()) lines.add(fluid.getDisplayName());
-            lines.add(tr("mark_hint").withStyle(ChatFormatting.GRAY));
+            var fluid = value();
+            if (!fluid.isEmpty()) {
+                lines.add(AEFluidKey.of(fluid).getDisplayName());
+            }
             event.hoverTooltips = new HoverTooltips(lines, null, null, null);
         }
 
         @Override
-        protected void onMouseDown(UIEvent event) {
-            event.hasHandler = true;
-            event.stopImmediatePropagation();
-            if (event.button == 0 || event.button == 1) click.send(event.button);
-        }
-
-        @Override
         public void drawBackgroundAdditional(GUIContext context) {
-            phantom.drawGhost(context);
-        }
-
-        @Override
-        public void applyBounds(float x, float y, float width, float height) {
-            super.applyBounds(x, y, width, height);
-            phantom.setSelfPosition(new com.lowdragmc.lowdraglib.utils.Position(1, 1));
-            phantom.setSize(new com.lowdragmc.lowdraglib.utils.Size(16, 16));
-        }
-    }
-
-    private static final class NativePhantom extends com.lowdragmc.lowdraglib.gui.widget.PhantomFluidWidget {
-        private NativePhantom(ECOLargeIntegratedWorkingStationInputHatchBlockEntity host,
-            java.util.function.Consumer<com.lowdragmc.lowdraglib.side.fluid.FluidStack> setter) {
-            super(new com.lowdragmc.lowdraglib.side.fluid.forge.FluidTransferWrapper(host.tank),
-                0, 1, 1, 16, 16, () -> {
-                    FluidStack fluid = host.getMarkedCoolant();
-                    return fluid.isEmpty() ? com.lowdragmc.lowdraglib.side.fluid.FluidStack.empty()
-                        : com.lowdragmc.lowdraglib.side.fluid.FluidStack.create(fluid.getFluid(), 1, fluid.getTag());
-                }, setter);
-        }
-
-        @Override
-        public void drawInBackground(net.minecraft.client.gui.GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {}
-
-        private void drawGhost(GUIContext context) {
-            super.drawInBackground(context.graphics, (int) context.mouseX, (int) context.mouseY, context.partialTicks);
+            int x = Math.round(getPositionX()) + 1;
+            int y = Math.round(getPositionY()) + 1;
+            var fluid = value();
+            if (fluid.isEmpty()) {
+                context.drawTexture(AETextures.icon(ECOIcon.FLUID_CELL), x, y, 16, 16);
+            } else {
+                appeng.api.client.AEKeyRendering.drawInGui(
+                        net.minecraft.client.Minecraft.getInstance(), context.graphics, x, y, AEFluidKey.of(fluid)
+                );
+            }
         }
     }
 
@@ -331,7 +341,16 @@ public final class SmartCoolingModuleUI {
         FluidStack marked = host.getMarkedCoolant();
         GenericStack current = marked.isEmpty() ? null : new GenericStack(AEFluidKey.of(marked), 1);
         ItemStack carried = player.containerMenu.getCarried();
-        if (carried.isEmpty() && button == 1) carried = player.getMainHandItem();
+        if (button == 1) {
+            if (carried.isEmpty()) {
+                carried = player.getMainHandItem();
+            }
+            var contained = FluidUtil.getFluidContained(carried).orElse(FluidStack.EMPTY);
+            if (!contained.isEmpty()) {
+                host.setMarkedCoolant(contained);
+                return;
+            }
+        }
         var inventory = appeng.util.ConfigInventory.configStacks(key -> key instanceof AEFluidKey, 1, null, true);
         inventory.setStack(0, current);
         var slot = new appeng.menu.slot.FakeSlot(inventory.createMenuWrapper(), 0);
@@ -349,7 +368,7 @@ public final class SmartCoolingModuleUI {
             } else if (!slot.getItem().isEmpty()) {
                 slot.decrease(carried);
             } else if (!carried.isEmpty()) {
-                slot.set(carried.copy());
+                slot.set(carried.copyWithCount(1));
             }
         }
         var updated = inventory.getStack(0);
