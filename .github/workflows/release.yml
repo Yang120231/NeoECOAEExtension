@@ -9,6 +9,10 @@ on:
         description: Published GTO release tag to verify
         required: true
         type: string
+      sync_notes:
+        description: Sync bilingual release notes from this branch after verification
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -92,3 +96,27 @@ jobs:
           if-no-files-found: ignore
       - name: Attach checksums to GitHub Release
         run: gh release upload "$RELEASE_TAG" build/libs/SHA256SUMS.txt --clobber
+
+      - name: Checkout updated notes for an existing release
+        if: github.event_name == 'workflow_dispatch' && inputs.sync_notes
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: |
+            .github/scripts
+            docs/releases
+      - name: Prepare bilingual release notes
+        if: github.event_name == 'release' || inputs.sync_notes
+        id: notes
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            [[ "$RELEASE_TAG" =~ ^20\.[0-9A-Za-z.+_-]+$ ]]
+            test -s "docs/releases/$RELEASE_TAG.md"
+            export GITHUB_EVENT_PATH="$RUNNER_TEMP/release.json"
+            gh release view "$RELEASE_TAG" --json tagName,body --jq '{release: {tag_name: .tagName, body: .body}}' > "$GITHUB_EVENT_PATH"
+          fi
+          python3 .github/scripts/release_notes.py "docs/releases/{version}.md"
+      - name: Sync GitHub release notes
+        if: steps.notes.outputs.update == 'true'
+        run: gh release edit "$RELEASE_TAG" --notes-file .github/release-notes.md
