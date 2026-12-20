@@ -135,8 +135,15 @@ public abstract class NetworkStorageMixin implements ECOBigIntegerStorage {
         neoecoae$listing.append(storage, output, counter -> original.call(storage, counter));
     }
 
-    @WrapOperation(method = {"lambda$getAvailableStacks$2", "lambda$getAvailableStacksTracked$3"},
-        at = @At(value = "INVOKE", target = "Lappeng/api/storage/MEStorage;getAvailableStacks(Lappeng/api/stacks/KeyCounter;)V"))
+    // javac renumbers both listing lambdas when earlier methods gain a lambda or array constructor reference.
+    @WrapOperation(
+        method = "name=/^lambda\\$getAvailableStacks(Tracked)?\\$[0-9]+$/",
+        at = @At(
+            value = "INVOKE",
+            target = "Lappeng/api/storage/MEStorage;getAvailableStacks(Lappeng/api/stacks/KeyCounter;)V"
+        ),
+        require = 2
+    )
     private static void neoecoae$listGtoMount(MEStorage storage, KeyCounter output, Operation<Void> original) {
         if (StorageBusTransferFilter.excludes(storage)) return;
         cn.dancingsnow.neoecoae.compat.gto.ECOGtoStorageListing.append(storage, output, original);
