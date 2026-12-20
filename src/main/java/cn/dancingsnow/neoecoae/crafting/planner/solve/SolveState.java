@@ -7,6 +7,7 @@ import appeng.api.crafting.IPatternDetails;
 import appeng.api.stacks.AEKey;
 import appeng.api.stacks.KeyCounter;
 import cn.dancingsnow.neoecoae.crafting.planner.compile.CompiledPattern;
+import cn.dancingsnow.neoecoae.crafting.planner.compile.PatternContractReader;
 import cn.dancingsnow.neoecoae.crafting.planner.provenance.ExecutionProvenance;
 import cn.dancingsnow.neoecoae.crafting.planner.provenance.MaterialProvenance;
 import cn.dancingsnow.neoecoae.crafting.planner.provenance.MaterialSource;
@@ -20,38 +21,52 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import cn.dancingsnow.neoecoae.crafting.planner.cycle.CycleSolveResult;
+import cn.dancingsnow.neoecoae.crafting.planner.solve.PlannerInventorySnapshot;
 
 public final class SolveState {
-    final PlannerCounter stored = new PlannerCounter();
+    public final PlannerCounter stored;
     private final PlannerCounter crafted = new PlannerCounter();
+    public final MaterialProvenance provenance;
     // Returned physical tool states are private to tool planning, never ordinary surplus or new
     // stock.
     final PlannerCounter returnedTools = new PlannerCounter();
     // Simulation only: one missing physical tool can account for many uncovered uses across tiers.
     final PlannerCounter missingToolReturns = new PlannerCounter();
     final PlannerCounter missingWorkingTools = new PlannerCounter();
-    final Map<AEKey, ToolUsage> toolUsage = new LinkedHashMap<>();
-    final MaterialProvenance provenance = new MaterialProvenance();
-    final PlannerCounter used = new PlannerCounter();
-    final PlannerCounter emitted = new PlannerCounter();
-    final PlannerCounter missing = new PlannerCounter();
-    final Map<AEKey, PlannerAmount> demand = new LinkedHashMap<>();
-    final Map<IPatternDetails, PlannerAmount> patternTimes = new LinkedHashMap<>();
-    final Map<AEKey, IPatternDetails> demandProducers = new HashMap<>();
-    final Map<AEKey, CompiledPattern> selected = new HashMap<>();
-    final Map<AEKey, IPatternDetails> deferredSuppliers = new LinkedHashMap<>();
-    final Map<AEKey, Set<AEKey>> parents = new HashMap<>();
-    final Set<AEKey> unsupported = new LinkedHashSet<>();
-    PlannerAmount bytes = PlannerAmount.ZERO;
-    public Map<AEKey, ToolUsage> toolUsage() { return Map.copyOf(toolUsage); }
+    public final Map<AEKey, ToolUsage> toolUsage = new LinkedHashMap<>();
+    public final PlannerCounter used = new PlannerCounter();
+    public final PlannerCounter emitted = new PlannerCounter();
+    public final PlannerCounter missing = new PlannerCounter();
+    public final Map<AEKey, PlannerAmount> demand = new LinkedHashMap<>();
+    public final Map<AEKey, PlannerAmount> stockedWorkingInputs = new HashMap<>();
+    public final Map<IPatternDetails, Map<AEKey, PlannerAmount>> pendingWorkingInputs = new HashMap<>();
+    public final Map<IPatternDetails, PlannerAmount> patternTimes = new LinkedHashMap<>();
+    public final Map<AEKey, IPatternDetails> demandProducers = new HashMap<>();
+    public final Map<AEKey, CompiledPattern> selected = new HashMap<>();
+    public final Map<AEKey, Set<CompiledPattern>> orderedProducers = new LinkedHashMap<>();
+    public boolean orderedProducerShortage;
+    public final Map<AEKey, IPatternDetails> deferredSuppliers = new LinkedHashMap<>();
+    public final Map<AEKey, Set<AEKey>> parents = new HashMap<>();
+    public final Set<AEKey> unsupported = new LinkedHashSet<>();
+    public PlannerAmount bytes = PlannerAmount.ZERO;
     private PlannerAmount uncommittedPreviewBytes = PlannerAmount.ZERO;
 
-    SolveState(KeyCounter inventory) {
+    private SolveState(PlannerCounter stored) {
+        this(stored, new MaterialProvenance());
+    }
+
+    private SolveState(PlannerCounter stored, MaterialProvenance provenance) {
+        this.stored = stored;
+        this.provenance = provenance;
+    }
+
+    public SolveState(KeyCounter inventory) {
+        this(new PlannerCounter());
         for (var entry : inventory) if (entry.getLongValue() > 0) stored.add(entry.getKey(), entry.getLongValue());
     }
 
-    SolveState(PlannerInventorySnapshot inventory) {
-        inventory.initialize(stored);
+    public SolveState(PlannerInventorySnapshot inventory) {
+        this(inventory.newStoredCounter());
     }
 
     /** AE2-facing view. Callers must only use this after execution representability was checked. */
@@ -70,6 +85,21 @@ public final class SolveState {
     public Map<IPatternDetails, PlannerAmount> plannerPatternTimes() {
         return patternTimes;
     }
+
+    public PlannerAmount totalFirings() {
+        return patternTimes.values().stream().reduce(PlannerAmount.ZERO, PlannerAmount::add);
+    }
+
+    public void recalculateBytes(Map<AEKey, PlannerAmount> grossDemand) {
+        PlannerAmount total = PlannerAmount.of(grossDemand.size()).multiply(8L).add(totalFirings());
+
+        for (var entry : grossDemand.entrySet()) {
+            total = total.add(PlannerAmount.stackBytes(entry.getValue(), entry.getKey().getAmountPerByte()));
+        }
+
+        bytes = total;
+    }
+
     /** Exact planner view of material demand. */
     public Map<AEKey, PlannerAmount> plannerDemands() {
         return demand;
@@ -82,29 +112,38 @@ public final class SolveState {
     public long demandFor(AEKey key) { return demandAmountFor(key).longValueExact(); }
     public PlannerAmount demandAmountFor(AEKey key) { return demand.getOrDefault(key, PlannerAmount.ZERO); }
     public boolean hasPlannedCrafting() { return !patternTimes.isEmpty(); }
+    public Set<CompiledPattern> selectedProducers(AEKey key) {
+        CompiledPattern primary = selected.get(key);
+        var ordered = orderedProducers.get(key);
+        if (ordered == null) return primary == null ? Set.of() : Set.of(primary);
+        if (primary == null || ordered.contains(primary)) return ordered;
+        Set<CompiledPattern> result = new LinkedHashSet<>(ordered);
+        result.add(primary);
+        return result;
+    }
     /** AE2-facing storage size; exact only after representability has been established. */
     public long bytes() { return bytes.longValueExact(); }
     /** Includes expanded missing-material branches without treating their tasks as executable. */
     public PlannerAmount plannerBytes() { return bytes.add(uncommittedPreviewBytes); }
     public ExecutionProvenance executionProvenance() { return provenance.freeze(); }
 
-    void retainPreviewBytes(PlannerAmount amount) {
+    public void retainPreviewBytes(PlannerAmount amount) {
         uncommittedPreviewBytes = uncommittedPreviewBytes.add(amount);
     }
 
-    PlannerAmount craftedAmount(AEKey key) { return crafted.get(key); }
+    public PlannerAmount craftedAmount(AEKey key) { return crafted.get(key); }
 
-    void creditCrafted(AEKey key, IPatternDetails pattern, PlannerAmount amount) {
+    public void creditCrafted(AEKey key, IPatternDetails pattern, PlannerAmount amount) {
         crafted.add(key, amount);
         provenance.credit(key, pattern, amount);
     }
 
-    void consumeCrafted(AEKey key, PlannerAmount amount) {
+    public void consumeCrafted(AEKey key, PlannerAmount amount) {
         provenance.consumePendingCredit(key, amount);
         crafted.remove(key, amount);
     }
 
-    void consumeCrafted(MaterialDemand demand, AEKey key, PlannerAmount amount) {
+    public void consumeCrafted(MaterialDemand demand, AEKey key, PlannerAmount amount) {
         provenance.consumeCredit(demand, key, amount);
         crafted.remove(key, amount);
     }
@@ -117,9 +156,7 @@ public final class SolveState {
     }
 
     /**
-     * Finds quantities that are eventually passed through AE2's long-valued CraftingPlan fields.
-     * Intermediate demand is intentionally not included: it may exceed long and still collapse to a
-     * representable firing count/output plan.
+     * Finds quantities that need exact execution because they exceed AE2's long-valued plan or batch fields.
      */
     public List<ExecutionAmountIssue> executionAmountIssues() {
         List<ExecutionAmountIssue> issues = new ArrayList<>();
@@ -127,8 +164,19 @@ public final class SolveState {
         collectExecutionIssues(issues, emitted, "emitted items");
         collectExecutionIssues(issues, missing, "missing items");
         for (var entry : patternTimes.entrySet()) {
-            if (!entry.getValue().fitsLong()) {
-                issues.add(new ExecutionAmountIssue(null, entry.getKey(), entry.getValue(), "pattern firing count"));
+            IPatternDetails pattern = entry.getKey();
+            PlannerAmount count = entry.getValue();
+            if (!count.fitsLong()) {
+                issues.add(new ExecutionAmountIssue(null, pattern, count, "pattern firing count"));
+            } else if (count.signum() > 0) {
+                var outputs = PatternContractReader.readOutputs(pattern);
+                if (outputs.size() == 1 && count.compareTo(PlannerAmount.ONE) > 0) {
+                    var output = outputs.get(0);
+                    addBatchOutputIssue(issues, pattern, output.what(), count.multiply(output.amount()));
+                } else if (outputs.size() > 1) {
+                    SolveWorkspace.outputAmounts(outputs, count).forEach((key, amount) ->
+                        addBatchOutputIssue(issues, pattern, key, amount));
+                }
             }
         }
         if (!bytes.fitsLong()) issues.add(new ExecutionAmountIssue(null, null, bytes, "plan bytes"));
@@ -137,12 +185,19 @@ public final class SolveState {
 
     public record ExecutionAmountIssue(AEKey key, IPatternDetails producer, PlannerAmount amount, String stage) {}
 
+    private static void addBatchOutputIssue(List<ExecutionAmountIssue> issues, IPatternDetails pattern,
+            AEKey key, PlannerAmount amount) {
+        if (!amount.fitsLong()) {
+            issues.add(new ExecutionAmountIssue(key, pattern, amount, "pattern batch output"));
+        }
+    }
+
     /** Exposes a disabled cycle as a normal AE2 missing entry without inventing missing internal SCC members. */
-    void markCycleMissing(Map<AEKey, Long> requiredOutputs) {
+    public void markCycleMissing(Map<AEKey, Long> requiredOutputs) {
         markExactCycleMissing(plannerAmounts(requiredOutputs));
     }
 
-    void markExactCycleMissing(Map<AEKey, PlannerAmount> requiredOutputs) {
+    public void markExactCycleMissing(Map<AEKey, PlannerAmount> requiredOutputs) {
         for (var entry : requiredOutputs.entrySet()) {
             PlannerAmount amount = entry.getValue();
             if (amount.signum() > 0) missing.set(entry.getKey(), missing.get(entry.getKey()).max(amount));
@@ -154,11 +209,11 @@ public final class SolveState {
      * external DAG, so they must be exposed through AE2's normal missing-items counter even though the cycle
      * transaction itself is not committed.
      */
-    void markMissing(Map<AEKey, Long> deficits) {
+    public void markMissing(Map<AEKey, Long> deficits) {
         markExactMissing(plannerAmounts(deficits));
     }
 
-    void markExactMissing(Map<AEKey, PlannerAmount> deficits) {
+    public void markExactMissing(Map<AEKey, PlannerAmount> deficits) {
         for (var entry : deficits.entrySet()) {
             PlannerAmount amount = entry.getValue();
             if (amount.signum() > 0) {
@@ -176,7 +231,7 @@ public final class SolveState {
     }
 
     /** Commits external DAG work and its cycle as one copy-and-replace transaction. */
-    boolean applyCycleTransaction(int componentId, Map<AEKey, Long> requiredOutputs, CycleSolveResult cycle,
+    public boolean applyCycleTransaction(int componentId, Map<AEKey, Long> requiredOutputs, CycleSolveResult cycle,
             Map<AEKey, Long> ownedCycleReservations,
             Map<AEKey, Long> plannedCycleInputs, Map<AEKey, Long> additionalCycleReservations, KeyCounter inventory,
             KeyCounter directExternalReservations, List<SolveState> externalStates) {
@@ -186,7 +241,7 @@ public final class SolveState {
             PlannerInventorySnapshot.of(directExternalReservations).amounts(), externalStates);
     }
 
-    boolean applyExactCycleTransaction(int componentId, Map<AEKey, PlannerAmount> requiredOutputs, CycleSolveResult cycle,
+    public boolean applyExactCycleTransaction(int componentId, Map<AEKey, PlannerAmount> requiredOutputs, CycleSolveResult cycle,
             Map<AEKey, PlannerAmount> ownedCycleReservations, Map<AEKey, PlannerAmount> plannedCycleInputs,
             Map<AEKey, PlannerAmount> additionalCycleReservations, PlannerInventorySnapshot inventory,
             Map<AEKey, PlannerAmount> directExternalReservations, List<SolveState> externalStates) {
@@ -246,21 +301,32 @@ public final class SolveState {
     }
 
     public SolveState copy() {
-        SolveState copy = new SolveState(new KeyCounter());
-        copy.stored.replaceFrom(stored); copy.crafted.replaceFrom(crafted);
+        return copyWithProvenance(provenance.copy());
+    }
+
+    SolveState forkOrderedTrial() {
+        return copyWithProvenance(provenance.forkTrial());
+    }
+
+    private SolveState copyWithProvenance(MaterialProvenance provenance) {
+        SolveState copy = new SolveState(stored.copy(), provenance);
         copy.missingToolReturns.replaceFrom(missingToolReturns);
         copy.missingWorkingTools.replaceFrom(missingWorkingTools);
         copy.returnedTools.replaceFrom(returnedTools);
         copy.toolUsage.putAll(toolUsage);
+        copy.crafted.replaceFrom(crafted);
         copy.used.replaceFrom(used); copy.emitted.replaceFrom(emitted);
         copy.missing.replaceFrom(missing);
         copy.demand.putAll(demand); copy.patternTimes.putAll(patternTimes); copy.demandProducers.putAll(demandProducers);
+        copy.stockedWorkingInputs.putAll(stockedWorkingInputs);
+        pendingWorkingInputs.forEach((pattern, amounts) -> copy.pendingWorkingInputs.put(pattern, new HashMap<>(amounts)));
         copy.selected.putAll(selected);
+        orderedProducers.forEach((key, patterns) -> copy.orderedProducers.put(key, new LinkedHashSet<>(patterns)));
+        copy.orderedProducerShortage = orderedProducerShortage;
         copy.deferredSuppliers.putAll(deferredSuppliers);
         parents.forEach((key, value) -> copy.parents.put(key, new LinkedHashSet<>(value)));
         copy.unsupported.addAll(unsupported); copy.bytes = bytes;
         copy.uncommittedPreviewBytes = uncommittedPreviewBytes;
-        copy.provenance.replaceWith(provenance);
         return copy;
     }
 
@@ -280,7 +346,17 @@ public final class SolveState {
         bytes = bytes.add(external.bytes);
     }
 
-    private void replaceWith(SolveState source) {
+    public void replaceWith(SolveState source) {
+        replacePlanningState(source);
+        provenance.replaceWith(source.provenance);
+    }
+
+    void commitOrderedTrial(SolveState trial) {
+        provenance.commitTrial(trial.provenance);
+        replacePlanningState(trial);
+    }
+
+    private void replacePlanningState(SolveState source) {
         missingToolReturns.replaceFrom(source.missingToolReturns);
         missingWorkingTools.replaceFrom(source.missingWorkingTools);
         returnedTools.replaceFrom(source.returnedTools);
@@ -291,11 +367,12 @@ public final class SolveState {
         demand.clear(); demand.putAll(source.demand); patternTimes.clear(); patternTimes.putAll(source.patternTimes);
         demandProducers.clear(); demandProducers.putAll(source.demandProducers);
         selected.clear(); selected.putAll(source.selected); parents.clear();
+        orderedProducers.clear(); orderedProducers.putAll(source.orderedProducers);
+        orderedProducerShortage = source.orderedProducerShortage;
         deferredSuppliers.clear(); deferredSuppliers.putAll(source.deferredSuppliers);
         source.parents.forEach((key, value) -> parents.put(key, new LinkedHashSet<>(value)));
         unsupported.clear(); unsupported.addAll(source.unsupported); bytes = source.bytes;
         uncommittedPreviewBytes = source.uncommittedPreviewBytes;
-        provenance.replaceWith(source.provenance);
     }
 
     private void collectExecutionIssues(List<ExecutionAmountIssue> issues, PlannerCounter counter, String stage) {

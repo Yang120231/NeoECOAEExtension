@@ -1,13 +1,11 @@
 package cn.dancingsnow.neoecoae.crafting.planner.solve;
 
-import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import cn.dancingsnow.neoecoae.crafting.amount.PlannerAmount;
 
 import appeng.api.crafting.IPatternDetails;
 import appeng.api.stacks.AEKey;
 import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.GenericStack;
-import appeng.api.stacks.KeyCounter;
 import cn.dancingsnow.neoecoae.crafting.pattern.CraftingToolUse;
 import cn.dancingsnow.neoecoae.crafting.planner.compile.CompiledInput;
 import cn.dancingsnow.neoecoae.crafting.planner.compile.CompiledPattern;
@@ -20,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import org.jetbrains.annotations.Nullable;
 import net.minecraft.world.item.ItemStack;
+import cn.dancingsnow.neoecoae.crafting.planner.solve.SolveState;
 
 /** Validates the physical material contract of a supposedly successful executable plan. */
 public final class ECOPlanMaterialValidator {
@@ -32,18 +31,14 @@ public final class ECOPlanMaterialValidator {
      * raw AE2 pattern contract, with the same explicit processing item-ID overrides retained by the CPU job.
      */
     public static @Nullable Issue firstDeficit(SolveState state, AEKey finalGoal, long finalAmount,
-            KeyCounter initialInventory, @Nullable CompiledNetwork network) {
-        return firstDeficit(state, finalGoal, finalAmount, initialInventory, network, false);
-    }
-
-    public static @Nullable Issue firstDeficit(SolveState state, AEKey finalGoal, long finalAmount,
-            KeyCounter initialInventory, @Nullable CompiledNetwork network, boolean liteCrafting) {
+            @Nullable CompiledNetwork network, boolean liteCrafting) {
         if (state == null || finalGoal == null || finalAmount <= 0L) {
             return new Issue(null, PlannerAmount.ZERO, PlannerAmount.ZERO, "INVALID_PLAN_ARGUMENT");
         }
 
-        Map<AEKey, PlannerAmount> supply = new Object2ObjectLinkedOpenHashMap<>();
-        Map<AEKey, PlannerAmount> demand = new Object2ObjectLinkedOpenHashMap<>();
+        Map<AEKey, PlannerAmount> supply = new LinkedHashMap<>();
+        Map<AEKey, PlannerAmount> demand = new LinkedHashMap<>();
+        Map<AEKey, PlannerAmount> workingStock = new LinkedHashMap<>();
         List<InputDemand> componentInsensitiveDemands = new ArrayList<>();
         Map<IPatternDetails, CompiledPattern> compiledPatterns = compiledPatterns(network);
         PlannerAmount toolUses = PlannerAmount.ZERO;
@@ -62,8 +57,7 @@ public final class ECOPlanMaterialValidator {
                 }
                 if (times.isZero()) continue;
 
-                GenericStack[] outputs = pattern.getOutputs() == null
-                    ? null : pattern.getOutputs();
+                GenericStack[] outputs = pattern.getOutputs();
                 if (outputs == null) {
                     return new Issue(null, PlannerAmount.ZERO, PlannerAmount.ZERO, "NULL_PATTERN_OUTPUTS");
                 }
@@ -80,6 +74,7 @@ public final class ECOPlanMaterialValidator {
                 }
                 CompiledPattern owner = compiledPatterns.get(pattern);
                 List<CompiledInput> compiled = owner == null ? null : owner.inputs();
+                Map<AEKey, PlannerAmount> simultaneous = null;
                 for (int slot = 0; slot < inputs.length; slot++) {
                     IPatternDetails.IInput input = inputs[slot];
                     if (input == null) {
@@ -104,6 +99,11 @@ public final class ECOPlanMaterialValidator {
                     }
                     AEKey remaining = liteCrafting ? null : input.getRemainingKey(primary.what());
                     if (sameItemStateTransition(primary.what(), remaining)) continue;
+                    if (liteCrafting && compiled != null && compiled.get(slot).reusable()) {
+                        if (simultaneous == null) simultaneous = new LinkedHashMap<>();
+                        simultaneous.merge(primary.what(), inputAmount, PlannerAmount::add);
+                        continue;
+                    }
                     inputAmount = inputAmount.multiply(times);
                     if (ignoresComponents(compiled, input)) {
                         componentInsensitiveDemands.add(new InputDemand(primary.what(), inputAmount, pattern, input));
@@ -117,12 +117,16 @@ public final class ECOPlanMaterialValidator {
                         add(supply, remaining, PlannerAmount.of(input.getMultiplier()).multiply(times));
                     }
                 }
+                if (simultaneous != null) {
+                    simultaneous.forEach((key, count) -> workingStock.merge(key, count, PlannerAmount::max));
+                }
             }
         } catch (RuntimeException rejected) {
             return new Issue(null, PlannerAmount.ZERO, PlannerAmount.ZERO,
                 "PATTERN_CONTRACT_FAILED:" + rejected.getClass().getSimpleName());
         }
 
+        workingStock.forEach((key, count) -> add(demand, key, count));
         add(demand, finalGoal, PlannerAmount.of(finalAmount));
         for (var entry : demand.entrySet()) {
             PlannerAmount supplied = consumeSupply(supply, entry.getKey(), entry.getValue(), false);
@@ -154,14 +158,8 @@ public final class ECOPlanMaterialValidator {
         return null;
     }
 
-    public static @Nullable Issue firstDeficit(SolveState state, AEKey finalGoal, long finalAmount,
-            KeyCounter initialInventory) {
-        return firstDeficit(state, finalGoal, finalAmount, initialInventory, null);
-    }
-
-    /** Backward-compatible form for callers that intentionally validate only the planner counters. */
     public static @Nullable Issue firstDeficit(SolveState state, AEKey finalGoal, long finalAmount) {
-        return firstDeficit(state, finalGoal, finalAmount, null);
+        return firstDeficit(state, finalGoal, finalAmount, null, false);
     }
 
     private static void add(Map<AEKey, PlannerAmount> counter, AEKey key, PlannerAmount amount) {
@@ -172,6 +170,8 @@ public final class ECOPlanMaterialValidator {
     private static Map<IPatternDetails, CompiledPattern> compiledPatterns(@Nullable CompiledNetwork network) {
         Map<IPatternDetails, CompiledPattern> result = new IdentityHashMap<>();
         if (network == null) return result;
+        network.materialAlternatives().values().forEach(patterns -> patterns.forEach(pattern ->
+            result.put(pattern.details(), pattern)));
         network.producers().values().forEach(patterns -> patterns.forEach(pattern ->
             result.put(pattern.details(), pattern)));
         return result;
@@ -200,8 +200,8 @@ public final class ECOPlanMaterialValidator {
         PlannerAmount remaining = requested;
         PlannerAmount consumed = PlannerAmount.ZERO;
         for (var entry : new ArrayList<>(supply.entrySet())) {
-            if (remaining.isZero() || !(entry.getKey() instanceof AEItemKey candidate)
-                    || candidate.getItem() != wanted.getItem()) continue;
+            if (remaining.isZero()) break;
+            if (!(entry.getKey() instanceof AEItemKey candidate) || candidate.getItem() != wanted.getItem()) continue;
             if (demand != null && !cn.dancingsnow.neoecoae.crafting.ECOProcessingComponentMatching
                     .isValid(demand.pattern(), demand.input(), key, entry.getKey(), null)) continue;
             PlannerAmount taken = remaining.min(entry.getValue());
@@ -219,7 +219,7 @@ public final class ECOPlanMaterialValidator {
         else supply.remove(key);
     }
 
-    private static boolean sameItemStateTransition(AEKey source, AEKey returned) {
+    static boolean sameItemStateTransition(AEKey source, AEKey returned) {
         if (!(source instanceof AEItemKey sourceItem) || !(returned instanceof AEItemKey returnedItem)) return false;
         ItemStack left = sourceItem.toStack(1);
         ItemStack right = returnedItem.toStack(1);

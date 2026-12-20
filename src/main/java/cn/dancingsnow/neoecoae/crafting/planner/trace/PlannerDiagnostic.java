@@ -45,6 +45,7 @@ public record PlannerDiagnostic(Code code, String message) {
         CYCLE_EXTERNAL_DEMAND_UNREPRESENTABLE,
         AMOUNT_OVERFLOW,
         /** Planning completed; the resulting AE2 execution field needs more than a signed long. */
+        ALL_ROUTES_EXCEED_AE2_BYTES,
         EXECUTION_AMOUNT_UNREPRESENTABLE,
         /** The raw AE2 task vector consumes more material than the plan can physically supply. */
         PLAN_MATERIAL_CLOSURE_INVALID,

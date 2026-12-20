@@ -24,7 +24,7 @@ import net.minecraft.world.level.Level;
  * {@code ICraftingService.beginCraftingCalculation}, keeping this request outside other planner wrappers.
  */
 public final class ECOPlanningService {
-    private static final ECOCraftingPlannerService PLANNER = new ECOCraftingPlannerService();
+    public static final ECOCraftingPlannerService PLANNER = new ECOCraftingPlannerService();
 
     private ECOPlanningService() {
     }
@@ -43,6 +43,8 @@ public final class ECOPlanningService {
         try {
             request.attach(ECOPlanningExecutor.submit(() -> {
                 try {
+                    session.awaitPrewarm();
+                    request.checkpoint();
                     request.finish(plan(session, goal, amount, strategy, request::checkpoint, request::retainCandidate));
                 } catch (Throwable failure) {
                     request.fail(failure, Request.FAILED);

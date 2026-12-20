@@ -2,6 +2,9 @@ package cn.dancingsnow.neoecoae.client.gui.workstation;
 
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import appeng.client.gui.Icon;
+import appeng.client.gui.ICompositeWidget;
+import appeng.api.config.LockCraftingMode;
+import appeng.core.localization.GuiText;
 import appeng.client.gui.implementations.PatternProviderScreen;
 import appeng.client.gui.style.ScreenStyle;
 import appeng.client.gui.style.Blitter;
@@ -33,6 +36,10 @@ public class LargeIntegratedWorkingStationPatternProviderScreen
     private final WorkstationPatternScroll patternScroll = new WorkstationPatternScroll();
     private final Scrollbar patternScrollbar;
     private final Component defaultHeading;
+    private final ICompositeWidget lockReason;
+    private static final int TITLE_LEFT = 28;
+    private static final int HEADER_RIGHT = 180;
+    private static final int LOCK_TEXT_OFFSET = 15;
     private boolean shiftDragging;
     private boolean scrollbarDragging;
     private double scrollbarGrabOffset;
@@ -63,7 +70,9 @@ public class LargeIntegratedWorkingStationPatternProviderScreen
         patternScrollbar.setRange(0, (int) patternScroll.maximum(), WorkstationPatternScroll.ROW_HEIGHT);
         widgets.add("patternScrollbar", patternScrollbar);
         // Keep the native upgrade slots while integrating addon-created presentation into the shared panel.
-        ((WorkstationInterfaceWidgetContainerAccessor) widgets).neoecoae$compositeWidgets().remove("upgrades");
+        var compositeWidgets = ((WorkstationInterfaceWidgetContainerAccessor) widgets).neoecoae$compositeWidgets();
+        lockReason = compositeWidgets.get("lockReason");
+        compositeWidgets.remove("upgrades");
         widgets.add("upgrades", new WorkstationInterfaceUpgradesPanel(menu.getSlots(SlotSemantics.UPGRADE),
             () -> Upgrades.getTooltipLinesForMachine(menu.getCapacityUpgrades().getUpgradableItem())));
     }
@@ -84,11 +93,23 @@ public class LargeIntegratedWorkingStationPatternProviderScreen
     @Override
     protected void updateBeforeRender() {
         super.updateBeforeRender();
+        int titleWidth = HEADER_RIGHT - TITLE_LEFT;
+        if (lockReason.isVisible()) {
+            var status = menu.getCraftingLockedReason() == LockCraftingMode.NONE
+                ? GuiText.CraftingLockIsUnlocked : GuiText.CraftingLockIsLocked;
+            int lockLeft = Math.max(TITLE_LEFT, HEADER_RIGHT - LOCK_TEXT_OFFSET - font.width(status.text()));
+            lockReason.setPosition(new Point(lockLeft, lockReason.getBounds().getY()));
+            titleWidth = Math.max(0, lockLeft - TITLE_LEFT - 2);
+        }
         Component heading = getTitle().getString().isEmpty() ? defaultHeading : getTitle();
-        // AE2 15 does not constrain dialog titles; leave space for the raised priority tab.
-        if (font.width(heading) > 152) {
+        if (font.width(heading) > titleWidth && heading.getString().equals(defaultHeading.getString())) {
+            heading = Component.translatable("gui.neoecoae.workstation.interface_title");
+        }
+        if (titleWidth < font.width("…")) {
+            heading = Component.empty();
+        } else if (font.width(heading) > titleWidth) {
             var clipped = Component.empty();
-            font.substrByWidth(heading, 152 - font.width("…")).visit((style, text) -> {
+            font.substrByWidth(heading, titleWidth - font.width("…")).visit((style, text) -> {
                 clipped.append(Component.literal(text).withStyle(style));
                 return java.util.Optional.empty();
             }, net.minecraft.network.chat.Style.EMPTY);
