@@ -23,7 +23,11 @@ concurrency:
 
 jobs:
   verify:
-    if: startsWith(github.event.release.tag_name || inputs.tag, '20.') && (contains(github.event.release.tag_name || inputs.tag, '-gto.') || endsWith(github.event.release.tag_name || inputs.tag, '-GTO'))
+    if: >-
+      (github.event.release.tag_name || inputs.tag) == '20.5.12-fix' ||
+      (startsWith(github.event.release.tag_name || inputs.tag, '20.') &&
+       (contains(github.event.release.tag_name || inputs.tag, '-gto.') ||
+        endsWith(github.event.release.tag_name || inputs.tag, '-GTO')))
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
