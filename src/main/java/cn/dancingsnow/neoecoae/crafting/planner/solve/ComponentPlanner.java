@@ -1176,7 +1176,7 @@ public final class ComponentPlanner {
         if (!preferred.completeCandidate() && improvePublishedRoute && listener != null && preferred.hasMaterialReport()) {
             listener.accept(preferred);
         }
-        if ((!executable && earlyBound != null) || preferred.state().orderedProducerShortage) {
+        if (!executable && earlyBound != null) {
             return preferred;
         }
         if (executable && (preferred.cycles().isEmpty() || !improvePublishedRoute || !network.multiplePaths())) {
@@ -1200,6 +1200,11 @@ public final class ComponentPlanner {
                         amount,
                         Map.of(),
                         Set.of(),
+                        universe.topologicalOrder().stream()
+                                .filter(AcyclicComponent.class::isInstance)
+                                .map(AcyclicComponent.class::cast)
+                                .map(AcyclicComponent::key)
+                                .toList(),
                         cancellation,
                         captureQuantityProof
                 );

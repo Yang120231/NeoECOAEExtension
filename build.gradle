@@ -70,6 +70,10 @@ repositories {
         metadataSources { artifact() }
         content { includeGroup 'porting.pinned' }
     }
+    maven {
+        url = 'https://server.cjsah.net:1002/maven/releases'
+        content { includeModule('com.y271727uy', 'computatio') }
+    }
     mavenCentral()
     maven {
         url = 'https://modmaven.dev'
@@ -107,6 +111,13 @@ dependencies {
         attributes { attribute(org.gradle.api.attributes.java.TargetJvmVersion.TARGET_JVM_VERSION_ATTRIBUTE, 21) }
     }
     modImplementation(pinned('emi')) { transitive = false }
+    // Plain Java 17 route solvers for development and the packaged mod.
+    jarJar(implementation('com.y271727uy:computatio')) {
+        version {
+            strictly '[0.1.6,0.2.0)'
+            prefer '0.1.6'
+        }
+    }
     modApi "com.tterrag.registrate:Registrate:${registrate_version}"
     jarJar "com.tterrag.registrate:Registrate:${registrate_version}"
     implementation "io.github.llamalad7:mixinextras-forge:${mixinextras_version}"
