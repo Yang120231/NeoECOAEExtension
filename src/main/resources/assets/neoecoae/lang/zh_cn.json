@@ -1433,7 +1433,7 @@
   "gui.neoecoae.smart_cooling.buffer_hint": "每 10 秒从 ME 补充标记的冷却液，最多 %s mB",
   "gui.neoecoae.smart_cooling.marked_coolant": "标记冷却液",
   "gui.neoecoae.smart_cooling.unmarked": "输入或标记冷却液",
-  "gui.neoecoae.smart_cooling.mark_hint": "手持流体容器右键标记，或从 JEI/EMI 拖入冷却液；空手左键清除，不消耗流体。切换前先退回旧液；过热恢复需要手动标记凛冰溶液。",
+  "gui.neoecoae.smart_cooling.mark_hint": "用流体容器右键标记，或从 EMI 拖入冷却液。空手左键清除标记。标记不消耗流体。",
   "gui.neoecoae.smart_cooling.energy": "每 tick 能耗",
   "gui.neoecoae.smart_cooling.energy_value": "%s AE/t",
   "gui.neoecoae.smart_cooling.coolant_use": "冷却液消耗",

@@ -949,7 +949,7 @@
   "gui.neoecoae.smart_cooling.help": "Heats and cools to target, including idle. Costs 100,000 AE/t and at least 300 mB/t coolant; heat raises fluid use. Needs power, coolant and output space.",
   "gui.neoecoae.smart_cooling.holding": "Holding target",
   "gui.neoecoae.smart_cooling.increase": "Raise target",
-  "gui.neoecoae.smart_cooling.mark_hint": "Right-click with a fluid container, or drag coolant from JEI/EMI. Empty left-click clears the mark. No fluid is consumed. Old stock returns to ME before switching; overheat recovery requires marking cryotheum.",
+  "gui.neoecoae.smart_cooling.mark_hint": "Right-click with a fluid container or drag coolant from EMI. Left-click with an empty cursor to clear. Marking consumes no fluid.",
   "gui.neoecoae.smart_cooling.marked_coolant": "Marked coolant",
   "gui.neoecoae.smart_cooling.notes_desc": "Heats and cools to the target and holds it, even when idle. Higher heat load uses more coolant.",
   "gui.neoecoae.smart_cooling.notes_warning": "Mark coolant in the top-right slot. Keep power and output space available.",

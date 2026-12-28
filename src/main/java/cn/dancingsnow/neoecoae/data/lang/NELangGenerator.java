@@ -51,7 +51,11 @@ public class NELangGenerator {
         provider.add("gui.neoecoae.smart_cooling.buffer_hint", "Refills the marked coolant from ME every 10 seconds, up to %s mB");
         provider.add("gui.neoecoae.smart_cooling.marked_coolant", "Marked coolant");
         provider.add("gui.neoecoae.smart_cooling.unmarked", "Supply or mark coolant");
-        provider.add("gui.neoecoae.smart_cooling.mark_hint", "Right-click with a fluid container, or drag coolant from EMI. Empty left-click clears the mark. No fluid is consumed. Old stock returns to ME before switching; overheat recovery requires marking cryotheum.");
+        provider.add(
+                "gui.neoecoae.smart_cooling.mark_hint",
+                "Right-click with a fluid container or drag coolant from EMI. "
+                        + "Left-click with an empty cursor to clear. Marking consumes no fluid."
+        );
         provider.add("gui.neoecoae.smart_cooling.energy", "Energy per tick");
         provider.add("gui.neoecoae.smart_cooling.energy_value", "%s AE/t");
         provider.add("gui.neoecoae.smart_cooling.coolant_use", "Coolant use");
