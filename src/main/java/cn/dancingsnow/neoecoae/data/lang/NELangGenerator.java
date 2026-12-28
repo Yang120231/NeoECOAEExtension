@@ -4,6 +4,11 @@ import com.tterrag.registrate.providers.RegistrateLangProvider;
 
 public class NELangGenerator {
     public static void accept(RegistrateLangProvider provider) {
+        provider.add(
+                "command.neoecoae.workstation.save_failed",
+                "Could not save large workstation settings. Check the server log."
+        );
+        provider.add("command.neoecoae.workstation.settings", "Large workstation temperature difficulty is %s");
         provider.add("gui.neoecoae.smart_cooling.target", "Target temperature (0-99%)");
         provider.add("gui.neoecoae.smart_cooling.control", "Automatic temperature control, target %s%%; configure by right-clicking the controller");
         provider.add("gui.neoecoae.smart_cooling.status", "Temperature: %s%% | %s");

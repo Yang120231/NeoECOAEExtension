@@ -108,6 +108,7 @@ public class NeoECOAE {
         MinecraftForge.EVENT_BUS.addListener(NETooltips::register);
         MinecraftForge.EVENT_BUS.addListener(NECommands::register);
         MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, NECommands::onStorageRecoverClick);
+        MinecraftForge.EVENT_BUS.addListener(NECommands::onPlayerLoggedIn);
         MinecraftForge.EVENT_BUS.addListener(NECommands::onPlayerLoggedOut);
         MinecraftForge.EVENT_BUS.addListener(NECommands::onServerStopped);
         MinecraftForge.EVENT_BUS.addListener(NeoECOAE::onTagsUpdated);

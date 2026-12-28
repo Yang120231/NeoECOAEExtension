@@ -94,6 +94,8 @@
   "cell_type.neoecoae.experience": "Experience",
   "cell_type.neoecoae.soul": "Soul",
   "cell_type.neoecoae.stress": "Stress",
+  "command.neoecoae.workstation.save_failed": "Could not save large workstation settings. Check the server log.",
+  "command.neoecoae.workstation.settings": "Large workstation temperature difficulty is %s",
   "command.neoecoae.storage_recover.invalid_host": "Right-click a formed host in infinite mode, keep its infinite storage components installed, and wait for migration or backfill to finish.",
   "command.neoecoae.storage_recover.invalid_members": "Cannot recover: the host contains invalid, duplicate, migrating, or foreign-domain member matrices.",
   "command.neoecoae.storage_recover.mounted": "Cannot recover: another loaded host is using this UUID.",

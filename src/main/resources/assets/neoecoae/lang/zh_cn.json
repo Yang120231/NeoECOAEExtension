@@ -1356,6 +1356,8 @@
   "gui.neoecoae.crafting_graph.recursion.no_output": "无需交付产物",
   "gui.neoecoae.crafting_graph.recursion.output_types": "交付 %s 种产物",
   "gui.neoecoae.crafting_graph.recursion.module_target": "请求：%s",
+  "command.neoecoae.workstation.save_failed": "无法保存大型集成工作站配置，请查看服务端日志。",
+  "command.neoecoae.workstation.settings": "大型集成工作站的温度难度为 %s",
   "command.neoecoae.storage_recover.select_host": "请右键已经处于无限模式的主机。",
   "command.neoecoae.storage_recover.success": "无限存储已恢复：%s",
   "command.neoecoae.storage_recover.not_found": "找不到 UUID 为 %s 的无限存储存档数据。",

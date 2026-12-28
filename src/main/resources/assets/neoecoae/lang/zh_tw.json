@@ -1,4 +1,6 @@
 {
+  "command.neoecoae.workstation.save_failed": "無法儲存大型整合工作站設定，請查看伺服器日誌。",
+  "command.neoecoae.workstation.settings": "大型整合工作站的溫度難度為 %s",
   "gui.neoecoae.smart_cooling.temperature_info": "溫度資訊",
   "gui.neoecoae.crafting.fast_path_reason.validation.custom_nbt": "不支援自訂物品 NBT",
   "gui.neoecoae.craft_error.force_order": "強制下單",

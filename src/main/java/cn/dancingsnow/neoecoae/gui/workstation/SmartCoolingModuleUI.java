@@ -471,6 +471,7 @@ public final class SmartCoolingModuleUI {
         var controller = controller(host);
         CompoundTag tag = new CompoundTag();
         tag.putByte("phase", (byte) phase(host).ordinal());
+        tag.putDouble("temperatureSpan", LargeWorkstationThermal.temperatureSpan());
         tag.putDouble("target", host.getTargetTemperature());
         tag.putDouble(
                 "temperature",

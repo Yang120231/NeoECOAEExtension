@@ -34,6 +34,8 @@ public final class ECONetwork {
             ECOBigOrderProgressS2CPacket.STREAM_CODEC, ECOBigOrderProgressS2CPacket::handle);
         register(3, ECOForceCraftStartFlagC2SPacket.class, NetworkDirection.PLAY_TO_SERVER,
             ECOForceCraftStartFlagC2SPacket.STREAM_CODEC, ECOForceCraftStartFlagC2SPacket::handle);
+        register(4, ECOWorkstationSettingsS2CPacket.class, NetworkDirection.PLAY_TO_CLIENT,
+                ECOWorkstationSettingsS2CPacket.STREAM_CODEC, ECOWorkstationSettingsS2CPacket::handle);
     }
 
     private static <P> void register(int id, Class<P> type, NetworkDirection direction,

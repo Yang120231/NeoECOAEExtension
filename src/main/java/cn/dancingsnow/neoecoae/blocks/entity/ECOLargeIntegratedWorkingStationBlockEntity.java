@@ -152,6 +152,7 @@ public class ECOLargeIntegratedWorkingStationBlockEntity
     private double temperature = LargeWorkstationThermal.MIN_TEMPERATURE;
     @DescSynced
     private boolean overheated;
+    private LargeWorkstationThermalDifficulty lastDifficulty = LargeWorkstationThermal.difficulty();
     @DescSynced
     private int recoveryTicks;
     @DescSynced
@@ -1863,6 +1864,13 @@ public class ECOLargeIntegratedWorkingStationBlockEntity
     /** Runs independently of AE2's adaptive processing scheduler, including paused and idle machines. */
     public void tickThermal(Level tickLevel, BlockPos pos, BlockState state) {
         if (tickLevel.isClientSide) return;
+        var difficulty = LargeWorkstationThermal.difficulty();
+        if (lastDifficulty != difficulty) {
+            lastDifficulty = difficulty;
+            if (formed && !pendingBatches.isEmpty()) {
+                getMainNode().ifPresent((grid, node) -> grid.getTickManager().alertDevice(node));
+            }
+        }
         double processingLoad = LargeWorkstationThermal.processingLoad(pendingProcessingCrafts);
         pendingProcessingCrafts = 0;
         if (formed && hasSmartCoolingModule() && cluster.getInputHatch() != null) {

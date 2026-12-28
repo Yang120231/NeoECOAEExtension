@@ -3,6 +3,14 @@ package cn.dancingsnow.neoecoae.command;
 import static net.minecraft.commands.Commands.literal;
 
 import appeng.api.networking.IGrid;
+import cn.dancingsnow.neoecoae.blocks.entity.LargeWorkstationThermalDifficulty;
+import cn.dancingsnow.neoecoae.config.NEConfig;
+import cn.dancingsnow.neoecoae.network.ECONetwork;
+import cn.dancingsnow.neoecoae.network.ECOWorkstationSettingsS2CPacket;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import java.util.Locale;
+import net.minecraft.commands.CommandSourceStack;
+import org.slf4j.LoggerFactory;
 import cn.dancingsnow.neoecoae.crafting.execution.ECOCraftingCPU;
 import cn.dancingsnow.neoecoae.blocks.entity.computation.ECOComputationSystemBlockEntity;
 import cn.dancingsnow.neoecoae.blocks.entity.crafting.ECOCraftingWorkerBlockEntity;
@@ -36,6 +44,7 @@ public final class NECommands {
     public static void register(RegisterCommandsEvent event) {
         event.getDispatcher().register(literal("neoecoae")
             .requires(source -> source.hasPermission(2))
+            .then(workstation())
             .then(literal("network_report").executes(context -> {
                 context.getSource().sendSuccess(() -> Component.literal(
                     cn.dancingsnow.neoecoae.network.MenuDataTransport.report()), false);
@@ -68,6 +77,50 @@ public final class NECommands {
                 .then(net.minecraft.commands.Commands.argument("pos", net.minecraft.commands.arguments.coordinates.BlockPosArgument.blockPos())
                     .executes(context -> storageReport(context.getSource(),
                         net.minecraft.commands.arguments.coordinates.BlockPosArgument.getLoadedBlockPos(context, "pos"))))));
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> workstation() {
+        var temperature = literal("temperature");
+        for (var difficulty : LargeWorkstationThermalDifficulty.values()) {
+            var mode = literal(difficulty.name().toLowerCase(Locale.ROOT));
+            temperature.then(mode.executes(context -> setDifficulty(context.getSource(), difficulty)));
+        }
+        return literal("workstation")
+                .executes(context -> showDifficulty(context.getSource(), false))
+                .then(temperature);
+    }
+
+    private static int setDifficulty(CommandSourceStack source, LargeWorkstationThermalDifficulty difficulty) {
+        var before = NEConfig.largeWorkstationThermalDifficulty;
+        try {
+            NEConfig.setLargeWorkstationThermalDifficulty(difficulty);
+        } catch (RuntimeException failure) {
+            LoggerFactory.getLogger(NECommands.class).error("Failed to save workstation difficulty", failure);
+            source.sendFailure(Component.translatable("command.neoecoae.workstation.save_failed"));
+            return 0;
+        }
+
+        if (before != difficulty) {
+            var packet = new ECOWorkstationSettingsS2CPacket(difficulty);
+            for (var player : source.getServer().getPlayerList().getPlayers()) {
+                ECONetwork.sendToPlayer(player, packet);
+            }
+        }
+        return showDifficulty(source, before != difficulty);
+    }
+
+    private static int showDifficulty(CommandSourceStack source, boolean broadcast) {
+        var difficulty = NEConfig.largeWorkstationThermalDifficulty;
+        var settings = Component.translatable("command.neoecoae.workstation.settings", difficulty.name());
+        source.sendSuccess(() -> settings, broadcast);
+        return 1;
+    }
+
+    public static void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            var packet = new ECOWorkstationSettingsS2CPacket(NEConfig.largeWorkstationThermalDifficulty);
+            ECONetwork.sendToPlayer(player, packet);
+        }
     }
 
     public static void onStorageRecoverClick(PlayerInteractEvent.RightClickBlock event) {

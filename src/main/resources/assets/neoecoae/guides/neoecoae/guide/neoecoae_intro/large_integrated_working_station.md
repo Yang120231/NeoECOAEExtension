@@ -208,6 +208,10 @@ Switching modes does not discard existing batches. The temperature and overheat 
 
 - **Processing time.** Newly accepted batches currently process in **one tick**. Parallelism determines simultaneous operations, and total per-craft costs stay unchanged. EMI retains the converted source-recipe duration as a reference rather than the workstation's actual runtime; the source duration's 200-tick cap does not limit new batches. Multiplied patterns scale materials and costs proportionally; new batches still process in one tick. Waiting for output space does not charge processing energy; energy or cooling shortages preserve progress. Previously accepted tasks retain their recorded duration, costs and paid progress without being repriced during processing.
 
+## Changing the temperature difficulty
+
+Administrators can check the current difficulty with `/neoecoae workstation`. Run `/neoecoae workstation temperature easy` to apply EASY immediately and save it in the server configuration. The other choices are `medium` and `none`. Switching to EASY triggers overheat protection at 100 °C or above.
+
 ## Custom cooling recipes in modpacks
 
 The workstation accepts cooling recipes with a positive `max_overclock`. It interpolates the default cooling rate and coolant-mode batch limit between tiers. Tiers above 9 use tier 9 defaults. For example, tier 4 removes 0.2 K per second and supports 40,960 crafts per batch.

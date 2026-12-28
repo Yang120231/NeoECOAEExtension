@@ -48,7 +48,9 @@ public class ECOLargeIntegratedWorkingStationInputHatchBlockEntity
         return getBlockState().getBlock() instanceof ECOLargeIntegratedWorkingStationSmartCoolingModule;
     }
 
-    public double getTargetTemperature() { return targetTemperature; }
+    public double getTargetTemperature() {
+        return Math.min(targetTemperature, LargeWorkstationThermal.maxTargetTemperature());
+    }
 
     public void setTargetTemperature(double target) {
         if (!Double.isFinite(target)) return;

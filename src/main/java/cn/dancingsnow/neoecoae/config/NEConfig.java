@@ -251,7 +251,8 @@ public class NEConfig {
     public static int infiniteMigrationTickBudgetMicros = 2_000;
     public static int infiniteMigrationKeysPerTick = 512;
     public static boolean postCraftingEvent;
-    public static LargeWorkstationThermalDifficulty largeWorkstationThermalDifficulty = LargeWorkstationThermalDifficulty.MEDIUM;
+    public static volatile LargeWorkstationThermalDifficulty largeWorkstationThermalDifficulty =
+            LargeWorkstationThermalDifficulty.MEDIUM;
     public static int smartCoolingRefillThresholdPercent = 100;
     public static int craftingPatternBusPages = 1;
     public static int ecoFastPathCacheSize = 512;
@@ -271,6 +272,24 @@ public class NEConfig {
     @SubscribeEvent
     public static void onReload(ModConfigEvent.Reloading event) {
         if (event.getConfig().getSpec() == SPEC) applyConfig();
+    }
+
+    public static void setLargeWorkstationThermalDifficulty(LargeWorkstationThermalDifficulty difficulty) {
+        var previous = LARGE_WORKSTATION_DIFFICULTY.get();
+        boolean enabled = LARGE_WORKSTATION_TEMPERATURE_ENABLED.get();
+        if (previous != difficulty || !enabled) {
+            // An explicit mode supersedes the legacy off switch. Save both values in one write.
+            try {
+                LARGE_WORKSTATION_DIFFICULTY.set(difficulty);
+                LARGE_WORKSTATION_TEMPERATURE_ENABLED.set(true);
+                SPEC.save();
+            } catch (RuntimeException failure) {
+                LARGE_WORKSTATION_DIFFICULTY.set(previous);
+                LARGE_WORKSTATION_TEMPERATURE_ENABLED.set(enabled);
+                throw failure;
+            }
+        }
+        largeWorkstationThermalDifficulty = difficulty;
     }
 
     private static void applyConfig() {
