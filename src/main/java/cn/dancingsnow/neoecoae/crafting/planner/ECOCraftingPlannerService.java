@@ -272,13 +272,16 @@ public final class ECOCraftingPlannerService {
                                 }
                             }
                             budgetStage = "component_planning";
+                            boolean improve = !simulation && callerCancellation.improveCompletedPlans();
+                            // Each shrink probe shares the session budget, but has its own improvement deadline.
+                            var routeBudget = new ECOPlanningBudget(searchCancellation);
                             solved = componentPlanner.planWithRouteFallback(
                                     compiled, condensation, activeSelection,
                                     inventorySnapshot, amount, cyclePlanningEnabled, ignorePatternSubstitutions,
-                                    cancellation,
+                                    routeBudget,
                                     candidate -> {
                                         ECOCancellation candidateCancellation = accepted[0] == null
-                                            ? callerCancellation : searchCancellation;
+                                            ? callerCancellation : routeBudget;
                                         ECOPlanningResult ready = buildResult(candidate, amount, simulation, startedNanos,
                                             candidateCancellation);
                                         candidateCancellation.checkpoint();
@@ -298,8 +301,10 @@ public final class ECOCraftingPlannerService {
                                         candidateCancellation.checkpoint();
                                         boolean first = accepted[0] == null;
                                         accepted[0] = ready;
+                                        if (first && improve) {
+                                            routeBudget.beginOptimization();
+                                        }
                                         if (onReady != null) {
-                                            sharedBudget.beginOptimization();
                                             onReady.accept(ready);
                                         }
                                         ECOPlanningStageLogger.finish(first ? "first_executable" : "improved_executable",
@@ -307,7 +312,7 @@ public final class ECOCraftingPlannerService {
                                                 ? "AE2_LONG" : "ECO_EXACT"));
                                         return true;
                                     },
-                                    onReady != null
+                                    improve
                             );
                         }
                     } catch (InterruptedException | RuntimeException e) {

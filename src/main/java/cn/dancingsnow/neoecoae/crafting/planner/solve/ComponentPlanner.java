@@ -15,6 +15,7 @@ import cn.dancingsnow.neoecoae.crafting.planner.compile.CompiledPattern;
 import cn.dancingsnow.neoecoae.crafting.planner.graph.CraftingGraphBuilder;
 import cn.dancingsnow.neoecoae.crafting.planner.graph.CycleStructure;
 import cn.dancingsnow.neoecoae.crafting.planner.component.AcyclicComponent;
+import cn.dancingsnow.neoecoae.crafting.planner.result.ECOExecutionRequirement;
 import cn.dancingsnow.neoecoae.crafting.planner.component.CycleComponent;
 import cn.dancingsnow.neoecoae.crafting.planner.cycle.CycleSolveDiagnostic;
 import cn.dancingsnow.neoecoae.crafting.planner.cycle.CycleSolveRequest;
@@ -1179,9 +1180,11 @@ public final class ComponentPlanner {
         if (!executable && earlyBound != null) {
             return preferred;
         }
-        if (executable && (preferred.cycles().isEmpty() || !improvePublishedRoute || !network.multiplePaths())) {
+        if (executable && (!improvePublishedRoute || !network.multiplePaths())) {
             return preferred;
         }
+        boolean improveDag = executable && preferred.components().stream()
+                .noneMatch(ECOExecutionRequirement::componentIsExecutableCycle);
         PlannerDiagnostic byteProof = null;
         PlannerAmount minimumFirings = null;
         try {
@@ -1253,15 +1256,16 @@ public final class ComponentPlanner {
             }
             if (maxRouteAttempts == 0) {
                 Outcome optimized = new JointRouteOptimizer().optimize(network, snapshot, amount, preferred,
-                    cyclePlanningEnabled, cancellation);
-                if (optimized != preferred && (!executable || betterRoute(optimized, preferred))
+                    cyclePlanningEnabled && !improveDag, cancellation);
+                if (optimized != preferred && (!executable || betterRoute(network, optimized, preferred))
                         && offerCandidate(optimized, listener)) {
                     preferred = optimized;
                     executable = true;
                 }
             }
             Outcome result = preferred;
-            if (!executable || improvePublishedRoute && !atFiringMinimum(preferred, minimumFirings)) {
+            boolean searchFurther = improvePublishedRoute && !improveDag && !atFiringMinimum(preferred, minimumFirings);
+            if (!executable || searchFurther) {
                 result = searchAlternativeRoutes(
                         network, universe, activeSelection, inventory, snapshot, amount,
                         cyclePlanningEnabled, ignorePatternSubstitutions, cancellation, failures, preferred,
@@ -1340,6 +1344,7 @@ public final class ComponentPlanner {
         long candidateNanos = 0L;
         int limitedCandidates = 0;
         try {
+            routes.prioritizeAlternatives(snapshot, cancellation);
             Map<AEKey, Integer> choices;
             while ((choices = routes.next(cancellation)) != null) {
                 if (maxRouteAttempts > 0 && attempts >= maxRouteAttempts) {
@@ -1374,7 +1379,7 @@ public final class ComponentPlanner {
                 candidateNanos += System.nanoTime() - candidateStarted;
                 ECOPlanningStageLogger.finish("route_candidate", candidateStarted, alternative.completeCandidate(),
                     "attempt=" + attempts + " changed=" + routes.changedChoices() + " status=" + alternative.status());
-                if ((!success || betterRoute(alternative, best)) && offerCandidate(alternative, listener)) {
+                if ((!success || betterRoute(network, alternative, best)) && offerCandidate(alternative, listener)) {
                     success = true;
                     best = alternative;
                     resultTrace = alternative.trace();
@@ -1610,11 +1615,17 @@ public final class ComponentPlanner {
         return minimum != null && minimum.equals(JointRouteOptimizer.cost(route.state()));
     }
 
-    private static boolean betterRoute(Outcome candidate, Outcome incumbent) {
-        if (!candidate.completeCandidate()) return false;
+    private static boolean betterRoute(CompiledNetwork network, Outcome candidate, Outcome incumbent) {
+        if (!candidate.completeCandidate()) {
+            return false;
+        }
+
         // An improvement must not silently require a wider backend than an already executable AE2 plan.
-        if (incumbent.status() == PlanningStatus.SUCCESS && candidate.status() != PlanningStatus.SUCCESS) return false;
-        return JointRouteOptimizer.cost(candidate.state()).compareTo(JointRouteOptimizer.cost(incumbent.state())) < 0;
+        if (incumbent.status() == PlanningStatus.SUCCESS && candidate.status() != PlanningStatus.SUCCESS) {
+            return false;
+        }
+
+        return JointRouteOptimizer.improves(network, incumbent.state(), candidate.state());
     }
 
     private static Outcome incompleteSearch(Outcome preferred) {
