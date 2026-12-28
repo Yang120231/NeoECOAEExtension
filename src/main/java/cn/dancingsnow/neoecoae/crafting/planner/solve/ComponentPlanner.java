@@ -1482,7 +1482,7 @@ public final class ComponentPlanner {
                             new CompiledPattern(
                                     id++, source.details(), key, output.getValue(), source.inputs(),
                                     source.outputs(), true, source.unsupportedReason(), source.netGrowthValidated(),
-                                    source.semantics(), source.specialAnalysis()
+                                    source.semantics(), source.specialAnalysis(), source.priority()
                             )
                     );
                     producers.put(key, extended);

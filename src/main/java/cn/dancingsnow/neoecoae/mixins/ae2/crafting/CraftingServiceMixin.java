@@ -32,6 +32,8 @@ import cn.dancingsnow.neoecoae.blocks.entity.computation.ECOComputationSystemBlo
 import cn.dancingsnow.neoecoae.config.NEConfig;
 import cn.dancingsnow.neoecoae.blocks.entity.crafting.ECOCraftingSystemBlockEntity;
 import cn.dancingsnow.neoecoae.multiblock.cluster.NEComputationCluster;
+import cn.dancingsnow.neoecoae.mixins.ae2.accessor.ProviderStateAccessor;
+import com.google.common.collect.ArrayListMultimap;
 import com.google.common.collect.ImmutableSet;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -55,6 +57,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -73,6 +76,12 @@ public abstract class CraftingServiceMixin implements ECOCraftingNetworkSettings
     @Unique
     private volatile long neoecoae$providerRevision;
 
+    @Unique
+    private volatile int neoecoae$providerMutationDepth;
+    @Unique
+    private final ArrayListMultimap<IPatternDetails, Integer> neoecoae$patternPriorities =
+            ArrayListMultimap.create(16, 1);
+
     @Override
     public long neoecoae$getProviderRevision() {
         return neoecoae$providerRevision;
@@ -80,15 +89,56 @@ public abstract class CraftingServiceMixin implements ECOCraftingNetworkSettings
 
     @Override
     public boolean neoecoae$isProviderSnapshotStable() {
-        return !updateList;
+        return neoecoae$providerMutationDepth == 0 && !updateList;
     }
 
-    @Inject(method = {
-            "addNode", "removeNode", "refreshNodeCraftingProvider",
-            "addGlobalCraftingProvider", "removeGlobalCraftingProvider", "refreshGlobalCraftingProvider"
-    }, at = @At("HEAD"))
-    private void neoecoae$invalidateProviderCursors(CallbackInfo ci) {
-        neoecoae$providerRevision++;
+    @Override
+    public int neoecoae$patternPriority(IPatternDetails pattern) {
+        synchronized (neoecoae$patternPriorities) {
+            var priorities = neoecoae$patternPriorities.get(pattern);
+            return priorities.isEmpty() ? 0 : Collections.max(priorities);
+        }
+    }
+
+    @WrapMethod(method = "addNode")
+    private void neoecoae$addNode(IGridNode node, @Nullable CompoundTag data, Operation<Void> original) {
+        neoecoae$trackProvider(node, () -> original.call(node, data));
+    }
+
+    @WrapMethod(method = {"removeNode", "refreshNodeCraftingProvider"})
+    private void neoecoae$updateProvider(IGridNode node, Operation<Void> original) {
+        neoecoae$trackProvider(node, () -> original.call(node));
+    }
+
+    @Unique
+    private void neoecoae$trackProvider(IGridNode node, Runnable change) {
+        var mounted = craftingProviders.getCraftingProviders();
+        var before = mounted.get(node);
+        neoecoae$providerMutationDepth++;
+        try {
+            change.run();
+        } finally {
+            var after = mounted.get(node);
+            // Use AE2's mounted priority. Iterating its live providers would advance round-robin dispatch.
+            synchronized (neoecoae$patternPriorities) {
+                if (before != after) {
+                    if (before != null) {
+                        int priority = ((ProviderStateAccessor) before).neoecoae$priority();
+                        for (var pattern : before.getPatterns()) {
+                            neoecoae$patternPriorities.remove(pattern, priority);
+                        }
+                    }
+                    if (after != null) {
+                        int priority = ((ProviderStateAccessor) after).neoecoae$priority();
+                        for (var pattern : after.getPatterns()) {
+                            neoecoae$patternPriorities.put(pattern, priority);
+                        }
+                    }
+                }
+                neoecoae$providerRevision++;
+            }
+            neoecoae$providerMutationDepth--;
+        }
     }
 
     @Unique
