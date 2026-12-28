@@ -52,7 +52,7 @@ public final class ECONetwork {
     }
 
     static String protocolVersion(String modVersion) {
-        // Version 14 separates deferred supply consent from the existing force-start flag.
-        return "14/" + modVersion;
+        // Version 15 adds workstation settings and extends the cooling recipe wire format.
+        return "15/" + modVersion;
     }
 }

@@ -202,7 +202,7 @@ After setting `largeWorkstationThermalDifficulty` to `NONE` and re-entering the 
 
 **Overclocking** and **active cooling** must both be enabled. An overclocked batch consumes 100 mB of coolant for each processing tick it actually advances (300 mB for the smart cooling controller), and nothing is consumed while idle, unpowered or paused. It pauses when coolant runs short, the tier is below the batch requirement, or byproducts are blocked, keeping materials and progress. A higher-tier coolant can sustain lower-tier batches.
 
-Switching modes does not discard existing batches. The temperature and overheat state saved while the mechanic was off are retained, and checks resume when it is turned back on; machines that are already overheated still need to complete the cryotheum recovery.
+Switching modes does not discard existing batches. The temperature and overheat state saved while the mechanic was off are retained, and checks resume when it is turned back on; machines that are already overheated still need to complete overheat recovery.
 
 ## Processing time and energy
 
@@ -210,9 +210,11 @@ Switching modes does not discard existing batches. The temperature and overheat 
 
 ## Custom cooling recipes in modpacks
 
-The large workstation maps a cooling recipe's `max_overclock` capability to an existing band: **2–5 selects band 2, 6–8 selects band 6, and 9 or higher selects band 9**. Values below 2 cannot provide overclock cooling. For example, cryotheum with a custom capability of 15 still dissipates heat and supports up to 262,144 parallel crafts in coolant mode. Temperature mode still determines parallelism from temperature. This mapping applies only to the large workstation; other crafting systems keep the recipe's original capability and coolant value.
+The workstation accepts cooling recipes with a positive `max_overclock`. It interpolates the default cooling rate and coolant-mode batch limit between tiers. Tiers above 9 use tier 9 defaults. For example, tier 4 removes 0.2 K per second and supports 40,960 crafts per batch.
 
-The Active Cooling tooltip shows both the recipe's maximum overclock and the effective workstation cooling band. Byproducts follow the custom recipe's input/output ratio. Insufficient output space prevents coolant consumption; in coolant mode, the batch retains its inputs and progress until output space becomes available. Custom capabilities do not increase the existing bands' cooling rates or change the requirement for 15 seconds of uninterrupted cryotheum cooling to recover from overheating.
+Set `workstation_cooling_rate` in kelvin per second and `workstation_parallelism` in crafts per batch in coolant mode. Omit either field or use zero to keep its default. MEDIUM scales the rate with the current temperature. Byproducts retain the recipe ratio. A full output tank pauses coolant consumption.
+
+Overheat recovery requires 15 uninterrupted seconds of coolant from the `neoecoae:workstation_recovery_coolants` fluid tag. It contains Cryotheum Solution by default. Each added fluid also needs a valid cooling recipe.
 
 ## GTO recipes and energy
 

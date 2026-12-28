@@ -177,13 +177,18 @@ public final class LargeWorkstationThermal {
 
     /** Fixed EASY rate of one standard coolant circulation, in kelvin per second. */
     public static double coolingPerSecond(int tier) {
-        return switch (tier) { case 2 -> 0.1; case 6 -> 0.3; case 9 -> 0.6; default -> 0; };
+        return LargeWorkstationOverclock.interpolate(tier, 0, 1, 3, 6) / 10;
     }
 
     /** Kelvin per second removed by one standard coolant circulation at the given temperature. */
     public static double coolingPerSecond(int tier, double temperature) {
-        double rate = coolingPerSecond(tier);
-        if (!mediumRules()) return rate;
+        return scaledCoolingRate(coolingPerSecond(tier), temperature);
+    }
+
+    static double scaledCoolingRate(double rate, double temperature) {
+        if (!mediumRules()) {
+            return rate;
+        }
         return rate * Math.max(0, temperature - MIN_TEMPERATURE) / NEWTON_REFERENCE_DELTA;
     }
 
@@ -210,15 +215,21 @@ public final class LargeWorkstationThermal {
     record RegulationPlan(int coolantAmount, TickResult result) {}
 
     static RegulationPlan regulate(State state, double processingLoad, double target, int coolantTier, int minimumCoolant) {
+        return regulateWithCooling(state, processingLoad, target, coolingPerSecond(coolantTier), minimumCoolant);
+    }
+
+    static RegulationPlan regulateWithCooling(
+            State state, double processingLoad, double target, double coolingRate, int minimumCoolant
+    ) {
         if (mediumRules()) {
-            return regulateNewton(state, processingLoad, target, coolantTier, minimumCoolant);
+            return regulateNewton(state, processingLoad, target, coolingRate, minimumCoolant);
         }
-        double coolingPerTick = coolingPerSecond(coolantTier) / TICKS_PER_SECOND;
+        double coolingPerTick = coolingRate / TICKS_PER_SECOND;
         if (coolingPerTick <= 0 || minimumCoolant <= 0) {
             throw new IllegalArgumentException("Regulation requires a supported coolant and positive circulation");
         }
         if (state.overheated) {
-            return new RegulationPlan(minimumCoolant, step(state, 0, 0, coolantTier, true));
+            return new RegulationPlan(minimumCoolant, stepWithCooling(state, 0, 0, coolingRate));
         }
         double load = Double.isFinite(processingLoad) ? Math.max(0, processingLoad) : 0;
         double processing = heatingPerSecond(state.temperature) * load / TICKS_PER_SECOND;
@@ -248,14 +259,20 @@ public final class LargeWorkstationThermal {
      * temperature and with the circulation overhead of {@code circulation / 100 mB}: the closer the target sits to the
      * idle floor, the more coolant every kelvin costs. Holding or heating needs no coolant at all.
      */
-    private static RegulationPlan regulateNewton(State state, double processingLoad, double target, int coolantTier, int circulation) {
-        if (coolingPerSecond(coolantTier) <= 0 || circulation <= 0) {
+    private static RegulationPlan regulateNewton(
+            State state,
+            double processingLoad,
+            double target,
+            double coolingRate,
+            int circulation
+    ) {
+        if (coolingRate <= 0 || circulation <= 0) {
             throw new IllegalArgumentException("Regulation requires a supported coolant and positive circulation");
         }
         if (state.overheated) {
-            return new RegulationPlan(circulation, step(state, 0, 0, coolantTier, true));
+            return new RegulationPlan(circulation, stepWithCooling(state, 0, 0, coolingRate));
         }
-        double coolingPerTick = coolingPerSecond(coolantTier, state.temperature) / TICKS_PER_SECOND;
+        double coolingPerTick = scaledCoolingRate(coolingRate, state.temperature) / TICKS_PER_SECOND;
         double overhead = (double) circulation / COOLANT_PER_TICK;
         double load = Double.isFinite(processingLoad) ? Math.max(0, processingLoad) : 0;
         double processing = heatingPerSecond(state.temperature) * load / TICKS_PER_SECOND;
@@ -281,8 +298,15 @@ public final class LargeWorkstationThermal {
     }
 
     public static TickResult step(State state, double processingLoad, double preheatFraction, int coolantTier, boolean consumedCoolant) {
+        boolean active = consumedCoolant && (!state.overheated || coolantTier == 9);
+        return stepWithCooling(state, processingLoad, preheatFraction, active ? coolingPerSecond(coolantTier) : 0);
+    }
+
+    static TickResult stepWithCooling(State state, double processingLoad, double preheatFraction, double coolingRate) {
         if (state.overheated) {
-            if (!consumedCoolant || coolantTier != 9) return new TickResult(new State(overheatTemperature(), true, 0), 0, 0, 0, 0);
+            if (coolingRate <= 0) {
+                return new TickResult(new State(overheatTemperature(), true, 0), 0, 0, 0, 0);
+            }
             int next = state.recoveryTicks + 1;
             State recovered = next >= RECOVERY_TICKS ? new State(MIN_TEMPERATURE, false, 0)
                 : new State(0, true, next);
@@ -293,8 +317,7 @@ public final class LargeWorkstationThermal {
         double load = Double.isFinite(processingLoad) ? Math.max(0, processingLoad) : 0;
         double processing = heatingPerSecond(state.temperature) * load / TICKS_PER_SECOND;
         double availableHeat = state.temperature + processing + preheat - MIN_TEMPERATURE;
-        double cooling = consumedCoolant
-            ? Math.min(availableHeat, coolingPerSecond(coolantTier, state.temperature) / TICKS_PER_SECOND) : 0;
+        double cooling = Math.min(availableHeat, scaledCoolingRate(coolingRate, state.temperature) / TICKS_PER_SECOND);
         double naturalCooling = load == 0 && preheat == 0
             ? Math.min(availableHeat - cooling, IDLE_COOLING_PER_SECOND / TICKS_PER_SECOND) : 0;
         State next = new State(MIN_TEMPERATURE + availableHeat - cooling - naturalCooling, false, 0);

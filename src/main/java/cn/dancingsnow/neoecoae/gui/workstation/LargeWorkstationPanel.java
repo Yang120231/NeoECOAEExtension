@@ -62,6 +62,7 @@ final class LargeWorkstationPanel extends BindableValue<Tag> {
     private final Button overclock;
     private final Button cooling;
     private CompoundTag state = new CompoundTag();
+    private FluidStack coolant = FluidStack.EMPTY;
     private List<Task> tasks = List.of();
     private int serverOffset;
     private long lastFrame;
@@ -201,6 +202,7 @@ final class LargeWorkstationPanel extends BindableValue<Tag> {
 
     private void read(Tag value) {
         state = value instanceof CompoundTag tag ? tag : new CompoundTag();
+        coolant = FluidStack.loadFluidStackFromNBT(state.getCompound("coolantFluid"));
         if (state.contains("tasks")) readTasks(state);
         updateToggle(overclock, state.getBoolean("overclocked"));
         updateToggle(cooling, state.getBoolean("activeCooling"));
@@ -479,7 +481,7 @@ final class LargeWorkstationPanel extends BindableValue<Tag> {
                     card("smart_constant"), CraftingTooltipCard.MUTED)
                 .space(2);
         }
-        boolean supplied = state.getInt("coolantTier") > 0;
+        boolean supplied = !coolant.isEmpty();
         card.row(null, CraftingTooltipCard.MUTED, tr("coolant"), supplied ? coolantTitle() : card("coolant_unsupplied"),
                 supplied ? CraftingTooltipCard.CYAN : CraftingTooltipCard.WARN);
         if (temperatureEnabled()) {
@@ -489,7 +491,7 @@ final class LargeWorkstationPanel extends BindableValue<Tag> {
                     card("rate", unit().formatDifference(state.getDouble("coolingPerSecond"), 2), unit().symbol()),
                     CraftingTooltipCard.PRIMARY)
                 .row(null, CraftingTooltipCard.MUTED, card("cooling_capacity"), card("rate", unit().formatDifference(
-                    LargeWorkstationThermal.coolingPerSecond(state.getInt("coolantTier"), state.getDouble("temperature")) * circulation, 2), unit().symbol()),
+                    state.getDouble("coolantRate") * circulation, 2), unit().symbol()),
                     CraftingTooltipCard.PRIMARY);
         }
         if (smart || toggle) {
@@ -529,19 +531,17 @@ final class LargeWorkstationPanel extends BindableValue<Tag> {
         return key.isEmpty() ? tr("status_idle") : Component.translatable(key)
             .withStyle(key.endsWith(".none") ? ChatFormatting.GRAY : ChatFormatting.GOLD);
     }
-    private Component coolantTitle() {
-        if (state.getInt("coolantTier") == 0) return tr("no_coolant");
-        return Component.translatable("gui.neoecoae.large_integrated_working_station.tier."
-            + switch (state.getInt("coolantTier")) { case 2 -> "water"; case 6 -> "sodium"; case 9 -> "cryotheum"; default -> "none"; });
+    private void drawFluid(GUIContext context, FluidStack fluid, int x, int y, float scale) {
+        context.graphics.flush();
+        context.pose.pushPose();
+        context.pose.translate(getPositionX() + x, getPositionY() + y, 0);
+        context.pose.scale(scale, scale, 1);
+        AEKeyRendering.drawInGui(Minecraft.getInstance(), context.graphics, 0, 0, AEFluidKey.of(fluid));
+        context.pose.popPose();
     }
 
-    private Component coolingName() {
-        return tr(switch (state.getInt("coolantTier")) {
-            case 2 -> "cooling_water";
-            case 6 -> "cooling_sodium";
-            case 9 -> "cooling_cryotheum";
-            default -> "no_coolant";
-        });
+    private Component coolantTitle() {
+        return coolant.isEmpty() ? tr("no_coolant") : coolant.getDisplayName();
     }
 
     private Component shortStatus() {
@@ -591,7 +591,9 @@ final class LargeWorkstationPanel extends BindableValue<Tag> {
             192, 124 - energyHeight, 8, energyHeight);
         sprite(context, WorkstationTextures.temperatureIcon(temperatureEnabled() ? state.getDouble("temperature")
             : LargeWorkstationThermal.MIN_TEMPERATURE), 180, 136, 12, 12);
-        if (state.getInt("coolantTier") > 0) sprite(context, WorkstationTextures.coolingIcon(state.getInt("coolantTier")), 180, 161, 12, 12);
+        if (!coolant.isEmpty()) {
+            drawFluid(context, coolant, 180, 161, 0.75f);
+        }
         if (state.getBoolean("overclocked")) sprite(context, WorkstationTextures.widget(24, 87, 12, 12), 180, 186, 12, 12);
         int band = WorkstationTextures.temperatureBand(state.getDouble("temperature"));
         text(context, temperatureEnabled() ? state.getBoolean("overheated") ? tr("status_overheated")
@@ -600,7 +602,7 @@ final class LargeWorkstationPanel extends BindableValue<Tag> {
         text(context, temperatureEnabled() ? tr("temperature_short", unit().format(state.getDouble("temperature"), 1))
             : tr("thermal_disabled_short"),
             198, 144, 44, 0.65f, MUTED);
-        text(context, coolingName(), 198, 159, 44, 0.75f, TEXT);
+        text(context, coolantTitle(), 198, 159, 44, 0.75f, TEXT);
         text(context, temperatureEnabled() ? tr("cooling_rate_short",
                 unit().formatDifference(state.getDouble("coolingPerSecond"), 2), unit().symbol())
             : tr("thermal_disabled_short"), 198, 169, 44, 0.65f, state.getDouble("coolingPerSecond") > 0 ? SUCCESS : MUTED);
@@ -630,12 +632,7 @@ final class LargeWorkstationPanel extends BindableValue<Tag> {
         sprite(context, WorkstationTextures.widget(0, 62, 69, 24), 9, y, 69, 24);
         if (!task.item().isEmpty()) context.graphics.renderItem(task.item(), Math.round(getPositionX()) + 13, Math.round(getPositionY()) + y + 4);
         else if (!task.fluid().isEmpty()) {
-            // AE2 blits fluids immediately; submit the buffered card background before drawing its icon.
-            context.graphics.flush();
-            context.pose.pushPose();
-            context.pose.translate(getPositionX() + 13, getPositionY() + y + 4, 0);
-            AEKeyRendering.drawInGui(Minecraft.getInstance(), context.graphics, 0, 0, AEFluidKey.of(task.fluid()));
-            context.pose.popPose();
+            drawFluid(context, task.fluid(), 13, y + 4, 1);
         }
         text(context, task.title(), 33, y + 1, 43, 0.7f, TEXT);
         text(context, Component.literal("×" + number(task.amount())), 33, y + 8, 23, 0.6f, MUTED);
