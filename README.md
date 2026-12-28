@@ -27,12 +27,12 @@ The following table lists the supported environment and pinned build dependencie
 | Component | Target version |
 | --- | --- |
 | Minecraft | `1.20.1` |
-| GregTech Odyssey | `0.6.0 dev30+` |
-| Forge | `47.4.20` |
+| GregTech Odyssey | `0.6.0 dev38` |
+| Forge | `47.4.29` |
 | Java | **Java 21** for the game |
-| GTOCore | `26.11.6` |
-| GTO GTCEu | `26.11.20` |
-| GTO AE2 | `15.2611.8` |
+| GTOCore | `26.12.11` |
+| GTO GTCEu | `26.12.10` |
+| GTO AE2 | `15.2612.10` |
 
 LDLib is required. Installing GuideME on the client enables the help buttons on hosts and workstations. See the [mod metadata](src/main/resources/META-INF/mods.toml). This edition retains only GTO integration.
 
@@ -84,7 +84,7 @@ Artifacts are written to `build/libs/`:
 - `neoecoae-20.5.8-GTO.jar`: the installable mod.
 - `neoecoae-20.5.8-GTO-sources.jar`: source code.
 
-Compilation and native-JAR checks use GTO AE2 **`15.2611.8`**; see the [GTO dependency lock](porting/gto-dependencies.json). `bootstrap.py --gto` restores build dependencies and does not install the complete modpack.
+Compilation and native-JAR checks use GTO AE2 **`15.2612.10`**; see the [GTO dependency lock](porting/gto-dependencies.json). `bootstrap.py --gto` restores build dependencies and does not install the complete modpack.
 
 ### Local builds and Release verification
 

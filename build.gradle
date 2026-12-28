@@ -38,7 +38,8 @@ def releaseJars = dependencyLock.artifacts.collectEntries { artifact ->
     [(artifact.mod_id): artifactFile]
 }
 def releaseVersions = [ae2: ae2_version, guideme: guideme_version, ldlib: ldlib_version,
-                       gtocore: gtocore_version, gtceu: gtceu_version, datasynclib: datasynclib_version]
+                       gtocore: gtocore_version, gtceu: gtceu_version, datasynclib: datasynclib_version,
+                       emi: emi_version]
 
 def pinned = { String mod ->
     "porting.pinned:${releaseJars[mod].name.take(releaseJars[mod].name.length() - 4)}:${releaseVersions[mod]}"
@@ -105,7 +106,7 @@ dependencies {
         transitive = false
         attributes { attribute(org.gradle.api.attributes.java.TargetJvmVersion.TARGET_JVM_VERSION_ATTRIBUTE, 21) }
     }
-    modImplementation('dev.emi:emi-forge-1.20.1:1.1.1034') { transitive = false }
+    modImplementation(pinned('emi')) { transitive = false }
     modApi "com.tterrag.registrate:Registrate:${registrate_version}"
     jarJar "com.tterrag.registrate:Registrate:${registrate_version}"
     implementation "io.github.llamalad7:mixinextras-forge:${mixinextras_version}"

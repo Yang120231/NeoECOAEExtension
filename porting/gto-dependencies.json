@@ -1,26 +1,32 @@
 {
   "ae2": {
     "mod_id": "ae2",
-    "filename": "GTO-AE2-15.2611.8.jar",
-    "url": "https://gtodyssey.com/maven/releases/appeng/appliedenergistics2-forge-1.20.1/15.2611.8/appliedenergistics2-forge-1.20.1-15.2611.8.jar",
-    "sha256": "75b4d566da1da1d18a6808be383c6d5934ed661db2e8d586841cea91eaa34f8c"
+    "filename": "GTO-AE2-15.2612.10.jar",
+    "url": "https://gtodyssey.com/maven/releases/appeng/appliedenergistics2-forge-1.20.1/15.2612.10/appliedenergistics2-forge-1.20.1-15.2612.10.jar",
+    "sha256": "a97b1114f8408ee95c1f8ef94ad75b52ac7475ab9055975fe7db8ead4c4b2863"
   },
   "gtocore": {
     "mod_id": "gtocore",
-    "filename": "GTO-Core-26.11.6.jar",
-    "url": "https://gtodyssey.com/maven/releases/com/gto/gtocore-forge-1.20.1/26.11.6/gtocore-forge-1.20.1-26.11.6.jar",
-    "sha256": "70e95c6ec8135959345c9576142fea8ae3e365f69dd74eea0c09a59b3fec0e82"
+    "filename": "GTO-Core-26.12.11.jar",
+    "url": "https://gtodyssey.com/maven/releases/com/gto/gtocore-forge-1.20.1/26.12.11/gtocore-forge-1.20.1-26.12.11.jar",
+    "sha256": "641de8933b6786f271b182315b535445c973187cbe545d07569303626cab0021"
   },
   "gtceu": {
     "mod_id": "gtceu",
-    "filename": "GTO-GTCEu-26.11.20.jar",
-    "url": "https://gtodyssey.com/maven/releases/com/gregtechceu/gtceu/gtceu-1.20.1-forge-1.20.1/26.11.20/gtceu-1.20.1-forge-1.20.1-26.11.20.jar",
-    "sha256": "04f536e69a59ff83840610732476f36ddeace6c52ee2d65b5ad2a0476683f97a"
+    "filename": "GTO-GTCEu-26.12.10.jar",
+    "url": "https://gtodyssey.com/maven/releases/com/gregtechceu/gtceu/gtceu-1.20.1-forge-1.20.1/26.12.10/gtceu-1.20.1-forge-1.20.1-26.12.10.jar",
+    "sha256": "863d9e11f5be3f962b31b3b888c6c2ea254713718fc7ae505e0a4446051a56e7"
   },
   "datasynclib": {
     "mod_id": "datasynclib",
-    "filename": "GTO-DataSyncLib-26.11.2.jar",
-    "url": "https://gtodyssey.com/maven/releases/com/gto/datasynclib-forge-1.20.1/26.11.2/datasynclib-forge-1.20.1-26.11.2.jar",
-    "sha256": "23af2b0ee05bda337313d5350d6c175b99589b85ddf316aaba329fd8bad395a6"
+    "filename": "GTO-DataSyncLib-26.11.4.jar",
+    "url": "https://gtodyssey.com/maven/releases/com/gto/datasynclib-forge-1.20.1/26.11.4/datasynclib-forge-1.20.1-26.11.4.jar",
+    "sha256": "13f269f4f53bf69a749285cab6122cb3951f91065d5120644d845ef1a5b22f05"
+  },
+  "emi": {
+    "mod_id": "emi",
+    "url": "https://gtodyssey.com/maven/releases/dev/emi/emi-forge-1.20.1/1.26.1202/emi-forge-1.20.1-1.26.1202.jar",
+    "filename": "GTO-EMI-1.26.1202.jar",
+    "sha256": "53768acc2a3f67406a8923f5355a15927dd1dd56be81af0d0493fb25141b4122"
   }
 }

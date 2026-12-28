@@ -27,12 +27,12 @@ Neo ECO AE Extension 是 Applied Energistics 2 的擴充模組，為 ME 網絡�
 | 項目 | 目標版本 |
 | --- | --- |
 | Minecraft | `1.20.1` |
-| GregTech Odyssey | `0.6.0 dev30+` |
-| Forge | `47.4.20` |
+| GregTech Odyssey | `0.6.0 dev38` |
+| Forge | `47.4.29` |
 | Java | 遊戲執行使用 **Java 21** |
-| GTOCore | `26.11.6` |
-| GTO GTCEu | `26.11.20` |
-| GTO AE2 | `15.2611.8` |
+| GTOCore | `26.12.11` |
+| GTO GTCEu | `26.12.10` |
+| GTO AE2 | `15.2612.10` |
 
 LDLib 為必要依賴。客戶端可選裝 GuideME，安裝後可透過主機和工作站的問號按鈕開啟對應教學。版本要求見 [Mod 中繼資料](src/main/resources/META-INF/mods.toml)。本專版僅保留 GTO 聯動。
 
@@ -81,7 +81,7 @@ JDK 21 需能被 Gradle 工具鏈偵測；未自動識別時，可透過 Gradle 
 - `neoecoae-20.5.8-GTO.jar`：安裝包。
 - `neoecoae-20.5.8-GTO-sources.jar`：原始碼封存檔。
 
-編譯與實際 JAR 核對使用 GTO AE2 **`15.2611.8`**，見 [GTO 依賴鎖](porting/gto-dependencies.json)。`bootstrap.py --gto` 會還原建置依賴，不會自動安裝完整 GTO 整合包。
+編譯與實際 JAR 核對使用 GTO AE2 **`15.2612.10`**，見 [GTO 依賴鎖](porting/gto-dependencies.json)。`bootstrap.py --gto` 會還原建置依賴，不會自動安裝完整 GTO 整合包。
 
 ## 目錄結構
 
