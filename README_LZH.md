@@ -4,7 +4,7 @@
 
 Neo ECO AE Extension，Applied Energistics 2 之擴充模組也。為 ME 網絡設合成、儲存、運算三系統，皆可擴其構；又置整合工坊，以製進階組件。
 
-此 `1.20.1-GTO` 分支承 `1.20.1` 而來，專適 **GregTech Odyssey（GTO）**。今原始碼版 **`20.5.8-GTO`**，僅適 **GregTech-Odyssey `0.6.0 dev30` 以上版本**。凡用一般 AE2 整合包者，當取 `1.20.1` 分支。
+此 `1.20.1-GTO` 分支承 `1.20.1` 而來，專適 **GregTech Odyssey（GTO）**。今原始碼版 **`20.5.13-GTO`**，以 **GregTech-Odyssey `0.6.0 dev38`** 為編譯基線。凡用一般 AE2 整合包者，當取 `1.20.1` 分支。
 
 ## 諸般功用
 
@@ -40,7 +40,7 @@ LDLib 必備。客端可選裝 GuideME，裝之則可按主機及工坊之問號
 
 ## 安裝與用法
 
-1. 於 GitHub Releases 取相應版本，或依下文自今原始碼建置 `neoecoae-20.5.8-GTO.jar`。
+1. 於 GitHub Releases 取相應版本，或依下文自今原始碼建置 `neoecoae-20.5.13-GTO.jar`。
 2. 置此 JAR 於目標 GTO 實例之 `mods` 目錄，並去舊版 NeoECOAE JAR。`-sources.jar` 乃原始碼之包，不可作模組安裝。
 3. 聯機之時，用戶端與伺服器須裝同版；ECO 網絡握手，必兩端版本全同乃可。
 4. 以 Java 21 啟目標實例，於配方檢視器查材料與機器諸方。
@@ -78,8 +78,8 @@ Gradle 工具鏈須能尋得 JDK 21；若未自識，可設 `org.gradle.java.ins
 
 建置所得，皆在 `build/libs/`：
 
-- `neoecoae-20.5.8-GTO.jar`：安裝之包。
-- `neoecoae-20.5.8-GTO-sources.jar`：原始碼之包。
+- `neoecoae-20.5.13-GTO.jar`：安裝之包。
+- `neoecoae-20.5.13-GTO-sources.jar`：原始碼之包。
 
 編譯與實際 JAR 核驗皆用 GTO AE2 **`15.2612.10`**，詳見 [GTO 依賴鎖](porting/gto-dependencies.json)。`bootstrap.py --gto` 可復建置所需依賴，不代安完整整合包。
 
