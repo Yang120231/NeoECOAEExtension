@@ -255,12 +255,7 @@ public class ECOCraftingCPULogic extends cn.dancingsnow.neoecoae.api.me.ECOCraft
         return craftingService.getProviders(details);
     }
 
-    /**
-     * 尝试将样板推送到可用接口中，即执行实际的合成操作。
-     *
-     * @param maxPatterns 剩余可接受的普通推送次数；已验证的批量操作不消耗此额度。
-     * @return 成功推送的样板数量。
-     */
+    /** Each accepted batch consumes one dispatch slot. Only this legacy return value saturates at Integer.MAX_VALUE. */
     public int executeCrafting(
             int maxPatterns, CraftingService craftingService, IEnergyService energyService, Level level) {
         return executeNormalCrafting(maxPatterns, craftingService, energyService, level);

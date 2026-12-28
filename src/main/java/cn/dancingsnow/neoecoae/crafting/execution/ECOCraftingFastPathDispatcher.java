@@ -43,7 +43,7 @@ final class ECOCraftingFastPathDispatcher {
     }
 
     @Nullable
-    java.math.BigInteger tryExactDispatch(ECOCraftingDispatchRequest request, ICraftingProvider provider,
+    PlannerAmount tryExactDispatch(ECOCraftingDispatchRequest request, ICraftingProvider provider,
             double singlePower, IEnergyService energyService, Consumer<ICraftingProvider> recordAttempt) {
         if (!request.job().exactOrder
                 || !(request.inventory() instanceof cn.dancingsnow.neoecoae.api.me.bigorder.ECOExactInventory inventory)) {
@@ -56,10 +56,12 @@ final class ECOCraftingFastPathDispatcher {
             return null;
         }
         var initialRequest = request.job().tasks.get(request.pattern()).remainingQuantity();
-        var requested = initialRequest.min(PlannerAmount.of(request.allowedCrafts()));
+        PlannerAmount requested = initialRequest;
         exactDiagnostic(request, provider, "requested", requested);
         var runtime = request.job().executionRuntime;
-        if (runtime != null) requested = runtime.exactAllowance(request.candidate(), requested);
+        if (runtime != null) {
+            requested = runtime.exactAllowance(request.candidate(), requested);
+        }
         exactDiagnostic(request, provider, "after-runtime-allowance", requested);
         var runtimeAllowance = requested;
         if (!Double.isFinite(singlePower) || singlePower < 0) return null;
@@ -112,7 +114,7 @@ final class ECOCraftingFastPathDispatcher {
             request.job().failPermanently("POST_ACCEPT_EXACT_BATCH_ACCOUNTING_FAILURE");
             throw failure;
         }
-        return batch.craftCount();
+        return batch.craftQuantity();
     }
 
     private void exactDiagnostic(ECOCraftingDispatchRequest request, ICraftingProvider provider,

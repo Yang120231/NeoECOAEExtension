@@ -39,7 +39,6 @@ final class ECOProcessingPatternDispatcher {
     /** One continuously accepting pattern may use half of a tick; other ready tasks keep the rest. */
     static final int MAX_ATTEMPTS_PER_PATTERN_PER_TICK = MAX_ATTEMPTS_PER_TICK / 2;
     static final int MAX_ATTEMPTS_PER_VISIT = 32;
-    private final ECOCraftingCPULogic owner;
     private final ECOCraftingEnergyTransaction energy;
     private final ECOCraftingDispatchAccounting accounting;
     private final Map<ICraftingProvider, Map<IPatternDetails, ProbeState>> states =
@@ -49,10 +48,26 @@ final class ECOProcessingPatternDispatcher {
     private long tick = Long.MIN_VALUE;
     private int attempts;
 
-    ECOProcessingPatternDispatcher(ECOCraftingCPULogic owner, ECOCraftingEnergyTransaction energy,
-            ECOCraftingDispatchAccounting accounting) { this.owner = owner; this.energy = energy; this.accounting = accounting; }
-    void beginTick(long gameTick) { if (tick != gameTick) { tick = gameTick; attempts = 0; patternAttempts.clear(); } }
-    void reset() { eligibility.clear(); patternAttempts.clear(); tick = Long.MIN_VALUE; attempts = 0; }
+    ECOProcessingPatternDispatcher(ECOCraftingEnergyTransaction energy, ECOCraftingDispatchAccounting accounting) {
+        this.energy = energy;
+        this.accounting = accounting;
+    }
+
+    void beginTick(long gameTick) {
+        if (tick != gameTick) {
+            tick = gameTick;
+            attempts = 0;
+            patternAttempts.clear();
+        }
+    }
+
+    void reset() {
+        eligibility.clear();
+        patternAttempts.clear();
+        states.clear();
+        tick = Long.MIN_VALUE;
+        attempts = 0;
+    }
 
     boolean isScaledAttemptBudgetExhausted() {
         return attempts >= MAX_ATTEMPTS_PER_TICK;
@@ -64,7 +79,9 @@ final class ECOProcessingPatternDispatcher {
     }
 
     boolean claimFallbackAttempt(IPatternDetails pattern) {
-        if (isScaledAttemptBudgetExhausted(pattern)) return false;
+        if (isScaledAttemptBudgetExhausted(pattern)) {
+            return false;
+        }
         claimAttempt(pattern);
         return true;
     }
@@ -80,77 +97,75 @@ final class ECOProcessingPatternDispatcher {
         return state != null && tick < state.nextDispatchTick;
     }
 
-    boolean isScaledFallbackDeferred(ECOCraftingDispatchRequest request, ICraftingProvider provider) {
-        var byPattern = states.get(provider);
-        var state = byPattern == null ? null : byPattern.get(request.pattern());
-        return state != null && tick < state.nextFallbackTick;
-    }
     boolean supportsScaledDispatchCached(ECOCraftingDispatchRequest request, ICraftingProvider provider) {
         Reference2ObjectOpenHashMap<IPatternDetails, Eligibility> byPattern = eligibility.computeIfAbsent(provider,
                 ignored -> new Reference2ObjectOpenHashMap<>());
         Eligibility cached = byPattern.get(request.pattern());
-        if (cached != null && tick - cached.tick() < ELIGIBILITY_CACHE_TICKS) return cached.supported();
+        if (cached != null && tick - cached.tick() < ELIGIBILITY_CACHE_TICKS) {
+            return cached.supported();
+        }
         boolean supported = supportsScaledDispatch(request, provider);
         byPattern.put(request.pattern(), new Eligibility(tick, supported));
         return supported;
     }
     /** Learns from fully inserted chunks; target saturation ends a visit without erasing its successes. */
-    @Nullable ECOCraftingDispatchResult tryScaledDispatch(ECOCraftingDispatchRequest request,
-            ICraftingProvider provider, double onePower, IEnergyService service,
-            Consumer<ICraftingProvider> mark, ECOCraftingProviderDispatcher.ECOCraftingNormalPush normalPush) {
+    long tryScaledDispatch(
+            ECOCraftingDispatchRequest request,
+            ICraftingProvider provider,
+            double onePower,
+            IEnergyService service,
+            Consumer<ICraftingProvider> mark,
+            ECOCraftingProviderDispatcher.ECOCraftingNormalPush normalPush,
+            ECOCraftingDispatchBudget budget
+    ) {
         if (ECOExternalProviderBlocking.isEnabled(provider)
                 || isScaledAttemptBudgetExhausted(request.pattern()) || isScaledDispatchDeferred(request, provider)
-                || !supportsScaledDispatchCached(request, provider)) return null;
+                || !supportsScaledDispatchCached(request, provider)) {
+            return 0;
+        }
         boolean gtBuffer = ECOGtoProcessingDispatch.isBuffer(provider);
-        Object logic = providerLogic(provider);
-        Object gtTarget = logic == null ? provider : logic;
-        var inputScaling = ECOGtoProcessingDispatch.inputScaling(gtTarget);
-        boolean negotiatedCapacity = gtBuffer;
+        var logic = providerLogic(provider);
+        var inputScaling = gtBuffer ? ECOGtoProcessingDispatch.inputScaling(provider) : ECOBatchInputScaling.LINEAR;
         ProbeState state = states.computeIfAbsent(provider, unused -> new com.google.common.collect.MapMaker()
                 .concurrencyLevel(CACHE_CONCURRENCY).weakKeys().<IPatternDetails, ProbeState>makeMap())
                 .computeIfAbsent(request.pattern(), x -> new ProbeState());
         // Negotiated-capacity targets take the whole remainder; their capacity contract below bounds the chunk.
         long limit = request.allowedCrafts();
-        var ramp = state.new Run();
+        long offerLimit = Math.min(limit, state.nextOffer);
         var planning = ECOBatchDispatchPlanning.prepare(request, provider, inputScaling);
         var outputsPerCraft = ECOFastPathStacks.copyCounter(request.outputs());
         var remaindersPerCraft = ECOFastPathStacks.copyCounter(request.remainders());
-        IPatternDetails cachedExecutionPattern = null;
-        long cachedCopies = 0;
         int visitAttempts = 0;
-        while (ramp.owned < limit && !isScaledAttemptBudgetExhausted(request.pattern())
+        while (!isScaledAttemptBudgetExhausted(request.pattern())
                 && visitAttempts < MAX_ATTEMPTS_PER_VISIT && !provider.isBusy()) {
             claimAttempt(request.pattern());
             visitAttempts++;
-            long offer = negotiatedCapacity ? limit - ramp.owned
-                    : ramp.offer(limit - ramp.owned, !state.adaptive && isDirectOnly(logic), tick);
-            var plan = planning.plan(offer, limit - ramp.owned, onePower, service, ECOBatchMode.LINEAR);
+            long offer = gtBuffer ? limit : offerLimit;
+            var plan = planning.plan(offer, limit, onePower, service, ECOBatchMode.LINEAR);
             if (plan == null) {
-                ramp.pause(tick);
+                state.pause(tick);
                 break;
             }
-            if (negotiatedCapacity) {
-                long capacity = ECOGtoProcessingDispatch.maxOperations(gtTarget, request.pattern(),
+            if (gtBuffer) {
+                long capacity = ECOGtoProcessingDispatch.maxOperations(provider, request.pattern(),
                         request.inputs(), plan.craftCount());
                 if (capacity == 0) {
-                    ramp.pause(tick);
+                    state.pause(tick);
                     break;
                 }
                 if (capacity < plan.craftCount()) {
-                    plan = planning.plan(capacity, limit - ramp.owned, onePower, service, ECOBatchMode.LINEAR);
+                    plan = planning.plan(capacity, limit, onePower, service, ECOBatchMode.LINEAR);
                     if (plan == null) {
-                        ramp.pause(tick);
+                        state.pause(tick);
                         break;
                     }
                 }
             }
             offer = plan.craftCount();
-            if (cachedCopies != offer) {
-                cachedExecutionPattern = offer == 1 ? request.pattern()
-                        : new ECOProcessingExecutionPattern(request.pattern(), offer, inputScaling);
-                cachedCopies = offer;
-            }
-            IPatternDetails executionPattern = cachedExecutionPattern;
+            boolean jointSimulation = !gtBuffer && ECOProcessingExecutionPattern.hasMultipleItems(request.inputs());
+            IPatternDetails executionPattern = offer > 1 || jointSimulation
+                    ? new ECOProcessingExecutionPattern(request.pattern(), offer, inputScaling)
+                    : request.pattern();
             var dispatchPlan = plan;
             ECOBatchAdmission admission;
             try {
@@ -165,7 +180,6 @@ final class ECOProcessingPatternDispatcher {
                                         : ECOBatchAdmission.rejected(provider.isBusy()
                                                 ? StopReason.TARGET_UNAVAILABLE : StopReason.CAPACITY);
                             }
-                            if (executionPattern == null) return ECOBatchAdmission.rejected(StopReason.TARGET_UNAVAILABLE);
                             var scaledRequest = new ECOCraftingDispatchRequest(request.job(), request.candidate(), executionPattern,
                                     batch.inputCounters(), batch.outputCounter(), batch.remainderCounter(),
                                     batch.craftCount(), request.inventory(), request.level());
@@ -179,16 +193,23 @@ final class ECOProcessingPatternDispatcher {
                         }, inputScaling);
             } catch (ECOIndeterminateBatchException failure) {
                 request.job().failPermanently("AMBIGUOUS_SCALED_PROVIDER_OWNERSHIP");
-                return null;
+                return 0;
             } catch (RuntimeException failure) {
                 request.job().failPermanently("SCALED_BATCH_SETTLEMENT_FAILURE");
                 throw failure;
             }
             if (admission.status() != ECOBatchAdmission.Status.ACCEPTED) {
-                if (negotiatedCapacity) {
-                    ramp.pause(tick);
-                } else if (ramp.record(offer, admission, tick)) continue;
-                break;
+                if (gtBuffer || admission.stopReason() != StopReason.CAPACITY || offer <= 1
+                        || !(executionPattern instanceof ECOProcessingExecutionPattern scaled)) {
+                    state.pause(tick);
+                    break;
+                }
+                offerLimit = state.shrink(offer, scaled.retryLimit());
+                if (!budget.hasTime()) {
+                    state.pause(tick);
+                    break;
+                }
+                continue;
             }
             try {
                 accounting.apply(request, scaledResult(outputsPerCraft, remaindersPerCraft,
@@ -197,11 +218,10 @@ final class ECOProcessingPatternDispatcher {
                 request.job().failPermanently("POST_ACCEPT_PROCESSING_ACCOUNTING_FAILURE");
                 throw failure;
             }
-            if (!ramp.record(offer, admission, tick)) break;
+            state.accept(offer, limit, admission, tick);
+            return admission.acceptedCrafts();
         }
-        // Every accepted chunk is already settled. The caller only consumes the accepted count;
-        // rebuilding aggregate long stacks here would overflow perfectly valid exact orders.
-        return ramp.owned > 0 ? ECOCraftingDispatchResult.batch(ramp.owned, List.of(), List.of()) : null;
+        return 0;
     }
 
     private static ECOCraftingDispatchResult scaledResult(List<GenericStack> outputsPerCraft,
@@ -211,28 +231,7 @@ final class ECOProcessingPatternDispatcher {
                 ECOBatchCraftingHelper.multiply(remaindersPerCraft, copies));
     }
 
-    private static boolean isDirectOnly(Object logic) {
-        if (!(logic instanceof PatternProviderLogicAccessor accessor)) return false;
-        var host = accessor.neoecoae$getHost().getBlockEntity();
-        if (!(host.getLevel() instanceof net.minecraft.server.level.ServerLevel level)) return false;
-        boolean direct = false;
-        for (var direction : accessor.neoecoae$getActiveSides()) {
-            var pos = host.getBlockPos().relative(direction);
-            if (!level.isLoaded(pos)) continue;
-            var side = direction.getOpposite();
-            var target = level.getBlockEntity(pos);
-            var machine = appeng.api.implementations.blockentities.ICraftingMachine.of(level, pos, side, target);
-            if (machine != null && machine.acceptsPlans()) {
-                direct = true;
-            } else if (appeng.helpers.patternprovider.PatternProviderTarget.get(level, pos, target, side,
-                    appeng.api.networking.security.IActionSource.empty()) != null) {
-                return false;
-            }
-        }
-        return direct;
-    }
-
-    private static boolean fullyInserted(Object logic) {
+    private static boolean fullyInserted(@Nullable Object logic) {
         return logic instanceof PatternProviderLogicAccessor accessor && accessor.neoecoae$getSendList().isEmpty();
     }
 
@@ -240,7 +239,7 @@ final class ECOProcessingPatternDispatcher {
         return pattern instanceof AEProcessingPattern;
     }
 
-    private static Object providerLogic(ICraftingProvider provider) {
+    private static @Nullable Object providerLogic(ICraftingProvider provider) {
         if (provider instanceof PatternProviderLogic) return provider;
         try {
             return provider.getClass().getMethod("getLogic").invoke(provider);
@@ -279,107 +278,41 @@ final class ECOProcessingPatternDispatcher {
     }
 
     private record Eligibility(long tick, boolean supported) { }
-    static final class ProbeState {
-        private static final int MIN_INTERVAL = 20;
-        private static final int MAX_INTERVAL = 320;
-        long remembered;
-        long upper;
-        long nextProbeTick;
-        private int steadySuccesses;
+
+    private static final class ProbeState {
+        long nextOffer = Long.MAX_VALUE;
+        long lastAccepted;
+        long rejected;
         long nextDispatchTick = Long.MIN_VALUE;
-        long nextFallbackTick = Long.MIN_VALUE;
-        private long lastSuccess = Long.MIN_VALUE;
-        private int interval = MIN_INTERVAL;
-        private int misses;
-        private boolean adaptive;
 
-        private long candidate(long tick) {
-            if (remembered == 0) return 1;
-            long growth = remembered >= Integer.MAX_VALUE / 4L ? Integer.MAX_VALUE : remembered * 4;
-            if (upper == 0 || upper > growth) return growth;
-            if (upper - remembered > 1) return remembered + (upper - remembered) / 2;
-            return steadySuccesses >= 4 && tick >= nextProbeTick && lastSuccess != tick ? upper : remembered;
+        void pause(long tick) {
+            nextDispatchTick = tick + 1;
         }
 
-        private void narrow(long rejected, long tick) {
-            if (upper == 0 || rejected < upper) upper = rejected;
-            if (upper - remembered == 1) {
-                steadySuccesses = 0;
-                nextProbeTick = tick + interval;
-                interval = Math.min(MAX_INTERVAL, interval * 2);
+        long shrink(long offer, long capacity) {
+            rejected = offer;
+            if (lastAccepted >= offer) {
+                lastAccepted = 0;
             }
+            // Use a measured per-side limit when available. A total refusal provides only an upper bound.
+            nextOffer = capacity > 0 && capacity < offer
+                    ? capacity
+                    : Math.max(1, lastAccepted + (offer - lastAccepted) / 2);
+            return nextOffer;
         }
 
-        final class Run {
-            long owned;
-            private boolean recovery;
-            private boolean single;
-            private boolean full;
-
-            long offer(long remaining, boolean direct, long tick) {
-                full = direct && !adaptive && !single;
-                if (full) return remaining;
-                long target = single ? 1 : recovery ? Math.max(1, remembered) : candidate(tick);
-                return Math.min(remaining, target);
+        void accept(long offer, long limit, ECOBatchAdmission admission, long tick) {
+            if (!admission.canContinue() || admission.fullyInsertedCrafts() < offer) {
+                pause(tick);
             }
-
-            void pause(long tick) {
-                nextDispatchTick = nextFallbackTick = tick + 1;
+            if (offer == limit || offer >= rejected) {
+                nextOffer = Long.MAX_VALUE;
+                lastAccepted = 0;
+                rejected = 0;
+                return;
             }
-
-            boolean record(long offered, ECOBatchAdmission admission, long tick) {
-                boolean filled = owned > 0 || lastSuccess == tick;
-                owned += admission.acceptedCrafts();
-                if (admission.canRepeatSingle()) {
-                    single = true;
-                    return true;
-                }
-                long inserted = admission.fullyInsertedCrafts();
-                if (inserted > 0 && !full && !single && inserted >= remembered) {
-                    adaptive = true;
-                    misses = 0;
-                    if (inserted > remembered) {
-                        remembered = inserted;
-                        interval = MIN_INTERVAL;
-                        if (remembered >= upper) upper = 0;
-                        else if (upper - remembered == 1) narrow(upper, tick);
-                    } else if (inserted == offered && steadySuccesses < 4) {
-                        steadySuccesses++;
-                    }
-                }
-                if (inserted == offered) {
-                    lastSuccess = tick;
-                    if (!admission.canContinue() || recovery) {
-                        pause(tick);
-                        return false;
-                    }
-                    return true;
-                }
-                boolean rejected = admission.status() == ECOBatchAdmission.Status.REJECTED
-                        && admission.stopReason() == StopReason.CAPACITY;
-                boolean limited = admission.acceptedCrafts() > 0 && (admission.stopReason() == StopReason.BUFFERED
-                        || admission.stopReason() == StopReason.CAPACITY);
-                if (filled || single || recovery || (!rejected && !limited)) {
-                    pause(tick);
-                    return false;
-                }
-                if (offered > remembered && offered > 1) {
-                    adaptive = true;
-                    narrow(offered, tick);
-                } else if (offered == remembered && offered > 1 && ++misses >= 3) {
-                    upper = offered;
-                    remembered = 0;
-                    misses = 0;
-                    interval = MIN_INTERVAL;
-                }
-                if (!rejected || offered <= 1) {
-                    pause(tick);
-                    return false;
-                }
-                recovery = remembered > 0;
-                single = offered <= remembered;
-                return true;
-            }
+            lastAccepted = offer;
+            nextOffer = offer + Math.max(1, (rejected - offer) / 2);
         }
     }
 }

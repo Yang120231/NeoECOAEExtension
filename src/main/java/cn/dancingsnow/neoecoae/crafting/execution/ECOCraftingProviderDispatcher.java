@@ -4,6 +4,8 @@ import cn.dancingsnow.neoecoae.api.me.diagnostics.ECOPatternPushDiagnostics;
 import cn.dancingsnow.neoecoae.crafting.execution.batch.*;
 import cn.dancingsnow.neoecoae.api.me.provider.ECOIndeterminateBatchException;
 
+import cn.dancingsnow.neoecoae.crafting.amount.PlannerAmount;
+import cn.dancingsnow.neoecoae.compat.ae2.ECOProcessingExecutionPattern;
 import java.util.List;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -41,7 +43,7 @@ final class ECOCraftingProviderDispatcher {
             ECOCraftingEnergyTransaction energyTransaction, ECOCraftingDispatchAccounting accounting) {
         this.owner = owner;
         this.fastPath = fastPath;
-        this.processing = new ECOProcessingPatternDispatcher(owner, energyTransaction, accounting);
+        this.processing = new ECOProcessingPatternDispatcher(energyTransaction, accounting);
         this.energyTransaction = energyTransaction;
         this.accounting = accounting;
     }
@@ -68,14 +70,15 @@ final class ECOCraftingProviderDispatcher {
         }
     }
 
-    Result dispatchCandidate(
+    PlannerAmount dispatchCandidate(
             ECOCraftingDispatchRequest request,
             List<ICraftingProvider> providers,
             IEnergyService energyService,
             ECODispatchStallDiagnostics diagnostics,
             Consumer<ICraftingProvider> markProviderAttempt,
             Runnable markNormalResume,
-            ECOCraftingNormalPush normalPush
+            ECOCraftingNormalPush normalPush,
+            ECOCraftingDispatchBudget budget
     ) {
         boolean smartDoubling = smartDoublingEnabled();
         double singlePower = CraftingCpuHelper.calculatePatternPower(request.inputs());
@@ -89,12 +92,10 @@ final class ECOCraftingProviderDispatcher {
                         markProviderAttempt
                 );
                 if (exact != null) {
-                    return Result.accepted(
-                            cn.dancingsnow.neoecoae.crafting.adapter.ae2.ECOExactCraftingPlan.bounded(exact), true
-                    );
+                    return exact;
                 }
                 if (request.job().suspended) {
-                    return Result.none();
+                    return PlannerAmount.ZERO;
                 }
             }
             boolean scaledProvider = !blocking
@@ -106,36 +107,32 @@ final class ECOCraftingProviderDispatcher {
                     diagnostics.budget();
                     continue;
                 }
-                if (processing.isScaledFallbackDeferred(request, provider)) {
+                if (processing.isScaledDispatchDeferred(request, provider)) {
                     continue;
                 }
-                if (!processing.isScaledDispatchDeferred(request, provider)) {
-                    var scaledProcessingResult = processing.tryScaledDispatch(
-                            request, provider, singlePower, energyService, markProviderAttempt, normalPush);
-                    if (scaledProcessingResult != null) {
-                        return Result.accepted(scaledProcessingResult.acceptedCrafts(), true);
-                    }
-                    if (request.job().suspended) {
-                        return Result.none();
-                    }
-                    if (processing.isScaledFallbackDeferred(request, provider)) {
-                        continue;
-                    }
+                long accepted = processing.tryScaledDispatch(
+                        request, provider, singlePower, energyService,
+                        markProviderAttempt, normalPush, budget
+                );
+                if (accepted > 0) {
+                    return PlannerAmount.of(accepted);
                 }
-                // A scaled adapter is an optimization boundary.  Its eligibility can be
-                // valid while the live target rejects the current offer (stale target,
-                // backpressure, or a version-specific transport mismatch).  Do not let
-                // that rejection suppress AE2's ordinary one-copy transaction; otherwise
-                // an overloaded provider becomes completely undispatchable.
+                if (request.job().suspended) {
+                    return PlannerAmount.ZERO;
+                }
+                // A full or busy target already refused its smallest offer. Keep the next probe for another tick.
+                if (processing.isScaledDispatchDeferred(request, provider)) {
+                    continue;
+                }
             }
 
             var fastResult = blocking ? null : fastPath.tryDispatch(
                     request, provider, singlePower, energyService, diagnostics, markProviderAttempt);
             if (fastResult != null) {
-                return Result.accepted(fastResult.acceptedCrafts(), true);
+                return PlannerAmount.of(fastResult.acceptedCrafts());
             }
             if (request.job().suspended) {
-                return Result.none();
+                return PlannerAmount.ZERO;
             }
 
             var parallelResult = blocking ? null : tryDispatchOrdinaryBatch(
@@ -175,15 +172,21 @@ final class ECOCraftingProviderDispatcher {
                             if (diagnostics.isActive()) {
                                 clearProviderDiagnostics(provider);
                             }
+                            var original = batch.identity().originalPattern();
+                            boolean jointSimulation = scaledProvider
+                                    && ECOProcessingExecutionPattern.hasMultipleItems(batch.inputCounters());
+                            IPatternDetails pattern = jointSimulation
+                                    ? new ECOProcessingExecutionPattern(original, 1)
+                                    : original;
                             var single = new ECOCraftingDispatchRequest(request.job(), request.candidate(),
-                                    batch.identity().originalPattern(), batch.inputCounters(), batch.outputCounter(),
+                                    pattern, batch.inputCounters(), batch.outputCounter(),
                                     batch.remainderCounter(), batch.craftCount(), request.inventory(), request.level());
                             return normalPush.push(single, provider)
                                     ? ECOBatchAdmission.accepted(1, false) : ECOBatchAdmission.rejected();
                         });
             } catch (ECOIndeterminateBatchException failure) {
                 failAmbiguousDispatch(request, provider, "ordinary", failure);
-                return Result.none();
+                return PlannerAmount.ZERO;
             } catch (RuntimeException failure) {
                 request.job().failPermanently("ORDINARY_BATCH_SETTLEMENT_FAILURE");
                 throw failure;
@@ -203,10 +206,10 @@ final class ECOCraftingProviderDispatcher {
                 throw failure;
             }
             diagnostics.progress(TickHandler.instance().getCurrentTick());
-            return Result.accepted(1L, false);
+            return PlannerAmount.ONE;
         }
 
-        return Result.none();
+        return PlannerAmount.ZERO;
     }
 
     /**
@@ -214,7 +217,7 @@ final class ECOCraftingProviderDispatcher {
      * FastPath cache or any FastPath recipe proof; the provider validates the complete scaled input contract.
      */
     @Nullable
-    private Result tryDispatchOrdinaryBatch(
+    private PlannerAmount tryDispatchOrdinaryBatch(
             ECOCraftingDispatchRequest request,
             ICraftingProvider provider,
             double singlePower,
@@ -252,7 +255,7 @@ final class ECOCraftingProviderDispatcher {
                     });
         } catch (ECOIndeterminateBatchException failure) {
             failAmbiguousDispatch(request, provider, "parallel", failure);
-            return Result.none();
+            return PlannerAmount.ZERO;
         } catch (RuntimeException failure) {
             request.job().failPermanently("PARALLEL_BATCH_SETTLEMENT_FAILURE");
             throw failure;
@@ -272,7 +275,7 @@ final class ECOCraftingProviderDispatcher {
             throw failure;
         }
         diagnostics.progress(TickHandler.instance().getCurrentTick());
-        return Result.accepted(accepted, false);
+        return PlannerAmount.of(accepted);
     }
 
     private static void failAmbiguousDispatch(ECOCraftingDispatchRequest request, ICraftingProvider provider,
@@ -296,15 +299,5 @@ final class ECOCraftingProviderDispatcher {
     @FunctionalInterface
     interface ECOCraftingNormalPush {
         boolean push(ECOCraftingDispatchRequest request, ICraftingProvider provider);
-    }
-
-    record Result(long acceptedCrafts, boolean accepted, boolean fastPath) {
-        static Result accepted(long count, boolean fastPath) {
-            return new Result(count, true, fastPath);
-        }
-
-        static Result none() {
-            return new Result(0L, false, false);
-        }
     }
 }

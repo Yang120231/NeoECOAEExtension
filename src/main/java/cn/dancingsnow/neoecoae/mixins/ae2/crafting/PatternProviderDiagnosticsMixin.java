@@ -16,6 +16,7 @@ import appeng.helpers.patternprovider.PatternProviderLogicHost;
 import appeng.helpers.patternprovider.PatternProviderTarget;
 import cn.dancingsnow.neoecoae.api.me.diagnostics.ECOPatternPushDiagnostics;
 import cn.dancingsnow.neoecoae.api.me.diagnostics.ECOProcessingTargetProvider;
+import cn.dancingsnow.neoecoae.compat.gto.ECOGtoPatternPush;
 import cn.dancingsnow.neoecoae.config.NEConfig;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -29,7 +30,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Observes existing calls only: no extra target probes, insertion, or changes to AE2's return value. */
+/** Routes GTO pushes and records acceptance at the native commit hook. */
 @Mixin(value = PatternProviderLogic.class, remap = false, priority = 500)
 public abstract class PatternProviderDiagnosticsMixin implements ECOPatternPushDiagnostics, ECOProcessingTargetProvider {
     @cn.dancingsnow.neoecoae.platform.mixin.ObserveGtoPattern(helper = "@providerBatch",
@@ -132,6 +133,22 @@ public abstract class PatternProviderDiagnosticsMixin implements ECOPatternPushD
             org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
         cn.dancingsnow.neoecoae.compat.gto.ECOGtoPatternPush.accepted(
             (PatternProviderLogic) (Object) this, pattern);
+    }
+
+    @Inject(method = "adapterAcceptsAll", at = @At("HEAD"), cancellable = true)
+    private void neoecoae$simulateBatch(
+            PatternProviderTarget target,
+            KeyCounter[] inputs,
+            CallbackInfoReturnable<Boolean> result
+    ) {
+        var simulation = ECOGtoPatternPush.simulationFor((PatternProviderLogic) (Object) this);
+        if (simulation != null) {
+            boolean accepted = simulation.simulateTarget(target, inputs);
+            if (!accepted && neoecoae$observingPush) {
+                neoecoae$rejectReasons.add(Reason.TARGET_REJECTED_INPUT);
+            }
+            result.setReturnValue(accepted);
+        }
     }
 
     @Inject(method = "adapterAcceptsAll", at = @At("RETURN"))

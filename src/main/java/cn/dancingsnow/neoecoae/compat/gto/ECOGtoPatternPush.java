@@ -4,6 +4,8 @@ import appeng.api.crafting.IPatternDetails;
 import appeng.api.stacks.KeyCounter;
 import appeng.helpers.patternprovider.PatternProviderLogic;
 import cn.dancingsnow.neoecoae.api.me.provider.ECOIndeterminateBatchException;
+import cn.dancingsnow.neoecoae.compat.ae2.ECOProcessingExecutionPattern;
+import org.jetbrains.annotations.Nullable;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
@@ -53,6 +55,11 @@ public final class ECOGtoPatternPush {
         }
     }
 
+    public static @Nullable ECOProcessingExecutionPattern simulationFor(PatternProviderLogic provider) {
+        var state = STATE.get();
+        return state != null && state.active && state.provider == provider ? state.simulation : null;
+    }
+
     /** One scheduler submission consumes exactly one native PushBatch.Single. */
     public static boolean push(PatternProviderLogic provider, IPatternDetails pattern, KeyCounter[] inputs) {
         Layout layout = Contract.LAYOUT;
@@ -65,6 +72,10 @@ public final class ECOGtoPatternPush {
         state.accepted = false;
         state.active = true;
         state.provider = provider;
+        if (pattern instanceof ECOProcessingExecutionPattern scaled) {
+            state.simulation = scaled;
+            pattern = scaled.patternForPush();
+        }
         state.pattern = pattern;
         try {
             Object batch = (Object) layout.single.invokeExact(pattern, inputs);
@@ -84,6 +95,7 @@ public final class ECOGtoPatternPush {
             state.active = false;
             state.provider = null;
             state.pattern = null;
+            state.simulation = null;
             if (previous != null && previous != state) STATE.set(previous);
         }
     }
@@ -160,6 +172,7 @@ public final class ECOGtoPatternPush {
     private static final class State {
         PatternProviderLogic provider;
         IPatternDetails pattern;
+        @Nullable ECOProcessingExecutionPattern simulation;
         boolean accepted, active;
     }
 }

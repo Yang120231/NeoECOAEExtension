@@ -21,6 +21,7 @@ import appeng.api.stacks.AEKey;
 import appeng.crafting.inv.ListCraftingInventory;
 import appeng.hooks.ticking.TickHandler;
 import appeng.me.service.CraftingService;
+import cn.dancingsnow.neoecoae.crafting.amount.PlannerAmount;
 import cn.dancingsnow.neoecoae.api.me.dispatch.ECOCraftingCpuContext;
 import cn.dancingsnow.neoecoae.api.me.dispatch.ECOCraftingDispatchPolicyRegistry;
 import cn.dancingsnow.neoecoae.compat.ae2.AE2PatternIntrospection;
@@ -51,9 +52,6 @@ final class ECOCraftingTaskScheduler {
 
     private long physicalInsertGeneration;
     private IPatternDetails resumeDispatchPattern;
-    // A successful pattern keeps priority across callbacks until it can no longer dispatch.
-    // Keep this separate from the bounded scan cursor used to walk stalled candidates.
-    private IPatternDetails preferredDispatchPattern;
     private String lastDispatchReasonSignature;
     private long lastDispatchReasonTick = Long.MIN_VALUE;
     private final ECOCraftingDispatchBudget budget = new ECOCraftingDispatchBudget();
@@ -66,7 +64,6 @@ final class ECOCraftingTaskScheduler {
         inputTemplateCache.clear();
         providerCursor.clear();
         resumeDispatchPattern = null;
-        preferredDispatchPattern = null;
         resetMissingInputMemo();
     }
 
@@ -143,15 +140,13 @@ final class ECOCraftingTaskScheduler {
         }
         stallDiagnostics.beginDispatch(allowance, allowance);
 
-        int totalPushed = 0;
         BitSet blockedOrderedPhases = new BitSet();
-        while (jobStillActive.getAsBoolean()) {
+        while (budget.remainingInPass() > 0 && !current.suspended && jobStillActive.getAsBoolean()) {
             var candidates = current.executionRuntime == null
                     ? nativeDispatchCandidates(current)
                     : current.executionRuntime.candidates();
             stallDiagnostics.candidates(candidates.size());
             if (candidates.isEmpty()) {
-                preferredDispatchPattern = null;
                 logReason(current, null, "no-runnable-candidates",
                         current.executionRuntime == null ? "legacy scheduler has no pending candidate"
                                 : current.executionRuntime.describeSchedulingState());
@@ -181,25 +176,19 @@ final class ECOCraftingTaskScheduler {
                     logReason(current, candidate, progress == null ? "task-progress-missing" : "task-already-complete",
                             "taskRemaining=" + (progress == null ? "<missing>" : progress.value));
                     providerCursor.forget(candidate.pattern());
-                    releasePreferredPattern(candidate.pattern());
                     continue;
                 }
-                long allowedCount = Math.min(
-                        allowance - totalPushed,
-                        Math.min(candidate.maxDispatchCount(), progress.value)
-                );
+                long allowedCount = Math.min(candidate.maxDispatchCount(), progress.value);
                 if (allowedCount <= 0L) {
                     logReason(current, candidate, "dispatch-allowance-empty",
                             "candidateMax=" + candidate.maxDispatchCount() + " taskRemaining=" + progress.value);
                     if (candidate.blocksOrderedPhase()) stallDiagnostics.phaseBarrier();
-                    releasePreferredPattern(candidate.pattern());
                     continue;
                 }
 
                 var pattern = candidate.pattern();
                 if (current.isProcessingStepStopped(pattern)) {
                     logReason(current, candidate, "user-stopped-step", "waiting for the player to resume this processing step");
-                    releasePreferredPattern(pattern);
                     if (candidate.blocksOrderedPhase()) blockedOrderedPhases.set(candidate.phaseIndex());
                     continue;
                 }
@@ -207,7 +196,6 @@ final class ECOCraftingTaskScheduler {
                 if (current.executionRuntime == null && !current.canDispatchAfterGrowth(pattern)) {
                     logReason(current, candidate, "legacy-growth-barrier", "pattern is blocked by growth ordering");
                     stallDiagnostics.phaseBarrier();
-                    releasePreferredPattern(pattern);
                     continue;
                 }
 
@@ -225,7 +213,6 @@ final class ECOCraftingTaskScheduler {
                         logReason(current, candidate, "input-resolution-failed-same-availability",
                                 "dependencies=" + dependencyKeys);
                         stallDiagnostics.repeatedFailureSameEpoch();
-                        releasePreferredPattern(pattern);
                         if (candidate.blocksOrderedPhase()) {
                             stallDiagnostics.phaseBarrier();
                             blockedOrderedPhases.set(candidate.phaseIndex());
@@ -250,7 +237,6 @@ final class ECOCraftingTaskScheduler {
                 if (providers.isEmpty()) {
                     logReason(current, candidate, "no-ready-provider", "provider availability or dispatch policy rejected all providers");
                     stallDiagnostics.noReadyProvider();
-                    releasePreferredPattern(pattern);
                     if (candidate.blocksOrderedPhase()) {
                         blockedOrderedPhases.set(candidate.phaseIndex());
                     }
@@ -274,7 +260,6 @@ final class ECOCraftingTaskScheduler {
                 var inputs = ECOCraftingInputResolver.extractPatternInputsFromDisposablePreview(
                         pattern, inputInventory, level, outputs, remainders, remainderCache);
                 if (inputs == null) {
-                    releasePreferredPattern(pattern);
                     logReason(current, candidate, "required-inputs-unavailable",
                             "dependencies=" + dependencyKeys + " protectedStartupSeed=" + protectedStartupSeed);
                     stallDiagnostics.resolveFailure();
@@ -312,28 +297,18 @@ final class ECOCraftingTaskScheduler {
                         allowedCount, candidate.blocksOrderedPhase(), candidate.orderedStepIndex());
                 var request = new ECOCraftingDispatchRequest(
                         current, dispatchCandidate, pattern, inputs, outputs, remainders, allowedCount, inventory, level);
-                ECOCraftingProviderDispatcher.Result dispatch;
-                boolean[] providerAttempted = {false};
+                PlannerAmount accepted;
                 try (var ignored = cn.dancingsnow.neoecoae.crafting.ECOProcessingComponentMatching
                         .openDispatch(current.fuzzyPlanningItemIds)) {
-                    dispatch = providerDispatcher.dispatchCandidate(
-                        request,
-                        providers,
-                        energyService,
-                        stallDiagnostics,
-                        provider -> {
-                            providerAttempted[0] = true;
-                            providerCursor.advanceAfter(pattern, provider);
-                        },
-                        () -> resumeDispatchPattern = nextCandidatePattern(candidates, candidateIndex),
-                        normalPush);
+                    accepted = providerDispatcher.dispatchCandidate(
+                            request, providers, energyService, stallDiagnostics,
+                            provider -> providerCursor.advanceAfter(pattern, provider),
+                            () -> resumeDispatchPattern = nextCandidatePattern(candidates, candidateIndex),
+                            normalPush, budget
+                    );
                 }
-                if (dispatch.accepted()) {
-                    budget.accept(dispatch.acceptedCrafts());
-                    totalPushed += (int) dispatch.acceptedCrafts();
-                    // Rebuild legal candidates and inputs after each acceptance. Prefer this
-                    // pattern without a streak cap; callback/tick budgets still bound the work.
-                    preferredDispatchPattern = progress.value > 0L ? pattern : null;
+                if (budget.accept(accepted)) {
+                    // Refresh the legal candidates after each receipt and rotate to the next pattern.
                     resumeDispatchPattern = nextCandidatePattern(candidates, candidateIndex);
                     acceptedInPass = true;
                     if (failedCandidateKey != null) missingInputFailures.remove(failedCandidateKey);
@@ -341,7 +316,6 @@ final class ECOCraftingTaskScheduler {
                 }
                 logReason(current, candidate, "provider-dispatch-not-accepted",
                         "providersTried=" + providers.size() + " allowedCrafts=" + allowedCount);
-                if (providerAttempted[0]) releasePreferredPattern(pattern);
                 if (candidate.blocksOrderedPhase()) blockedOrderedPhases.set(candidate.phaseIndex());
             }
             if (!acceptedInPass && inspected > 0 && inspected < candidates.size()) {
@@ -352,14 +326,14 @@ final class ECOCraftingTaskScheduler {
             if (!acceptedInPass) {
                 break;
             }
-            if (totalPushed >= allowance || !budget.hasTime()) {
+            if (!budget.hasTime()) {
                 break;
             }
             // Re-enter with a fresh candidate snapshot so independent tasks can advance
             // in the same CPU callback without allowing an old dependency snapshot to leak.
         }
 
-        return totalPushed;
+        return budget.acceptedCrafts();
     }
 
     private void logReason(ExecutingCraftingJob job,
@@ -382,20 +356,14 @@ final class ECOCraftingTaskScheduler {
             candidate == null ? "<none>" : candidate.pattern().getDefinition(), details);
     }
 
-    private void releasePreferredPattern(IPatternDetails pattern) {
-        if (pattern.equals(preferredDispatchPattern)) preferredDispatchPattern = null;
-    }
-
     private int resumeIndex(List<ECOExecutionRuntime.DispatchCandidate> candidates) {
-        if (preferredDispatchPattern != null) {
-            for (int i = 0; i < candidates.size(); i++) {
-                if (candidates.get(i).pattern().equals(preferredDispatchPattern)) return i;
-            }
-            preferredDispatchPattern = null;
+        if (resumeDispatchPattern == null) {
+            return 0;
         }
-        if (resumeDispatchPattern == null) return 0;
         for (int i = 0; i < candidates.size(); i++) {
-            if (candidates.get(i).pattern().equals(resumeDispatchPattern)) return i;
+            if (candidates.get(i).pattern().equals(resumeDispatchPattern)) {
+                return i;
+            }
         }
         return 0;
     }

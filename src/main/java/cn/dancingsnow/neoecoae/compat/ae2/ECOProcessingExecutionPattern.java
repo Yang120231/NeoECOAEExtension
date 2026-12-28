@@ -5,6 +5,9 @@ import appeng.api.stacks.*;
 import cn.dancingsnow.neoecoae.api.me.pattern.ECOPatternWrappers;
 import cn.dancingsnow.neoecoae.crafting.execution.fastpath.ECOBatchCraftingHelper;
 import cn.dancingsnow.neoecoae.crafting.execution.batch.ECOBatchInputScaling;
+import appeng.api.config.Actionable;
+import appeng.helpers.patternprovider.PatternProviderTarget;
+import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.world.level.Level;
 
@@ -13,16 +16,80 @@ public final class ECOProcessingExecutionPattern implements IPatternDetails, ECO
     private final IPatternDetails original;
     private final long copies;
     private final ECOBatchInputScaling inputScaling;
+    private long retryLimit;
 
     public ECOProcessingExecutionPattern(IPatternDetails original, long copies) {
         this(original, copies, ECOBatchInputScaling.LINEAR);
     }
 
     public ECOProcessingExecutionPattern(IPatternDetails original, long copies, ECOBatchInputScaling inputScaling) {
-        if (copies < 1) throw new IllegalArgumentException("Non-positive batch");
+        if (copies < 1) {
+            throw new IllegalArgumentException("Non-positive batch");
+        }
         this.original = original;
         this.copies = copies;
         this.inputScaling = inputScaling;
+    }
+
+    public static boolean hasMultipleItems(KeyCounter[] inputs) {
+        boolean found = false;
+        for (var input : inputs) {
+            for (var entry : input) {
+                if (entry.getKey() instanceof AEItemKey && entry.getLongValue() > 0) {
+                    if (found) {
+                        return true;
+                    }
+                    found = true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Keep the original pattern visible to machines even when a one-copy retry needs joint slot checks. */
+    public IPatternDetails patternForPush() {
+        return copies == 1 ? original : this;
+    }
+
+    /** A simulated side must have room for the complete batch in the same order as real emission. */
+    public boolean simulateTarget(PatternProviderTarget target, KeyCounter[] totals) {
+        var inputs = emissions(totals);
+        if (inputs.size() > totals.length) {
+            // Sparse patterns can repeat a key. Check the combined amount for stores without a slot API.
+            for (var counter : totals) {
+                for (var entry : counter) {
+                    if (!fits(target, entry.getKey(), entry.getLongValue())) {
+                        return false;
+                    }
+                }
+            }
+        }
+
+        try (var slots = new ECOItemSlotSimulation()) {
+            for (var input : inputs) {
+                if (!fits(target, input.what(), input.amount())) {
+                    return false;
+                }
+            }
+            return true;
+        }
+    }
+
+    private boolean fits(PatternProviderTarget target, AEKey key, long amount) {
+        long inserted = target.insert(key, amount, Actionable.SIMULATE);
+        if (inserted == amount) {
+            return true;
+        }
+        if (inserted > 0 && inserted < amount && amount % copies == 0) {
+            // Each side is tried independently. Never add the free space of two different targets.
+            long capacity = inserted / (amount / copies);
+            retryLimit = Math.max(retryLimit, capacity);
+        }
+        return false;
+    }
+
+    public long retryLimit() {
+        return retryLimit;
     }
 
     public IPatternDetails providerLookupPattern() { return original; }
@@ -38,7 +105,14 @@ public final class ECOProcessingExecutionPattern implements IPatternDetails, ECO
         return ECOBatchCraftingHelper.multiply(original.getOutputs(), copies);
     }
     @Override public boolean supportsPushInputsToExternalInventory() { return true; }
-    @Override public void pushInputsToExternalInventory(KeyCounter[] totals, PatternInputSink sink) {
+    @Override
+    public void pushInputsToExternalInventory(KeyCounter[] totals, PatternInputSink sink) {
+        for (var input : emissions(totals)) {
+            sink.pushInput(input.what(), input.amount());
+        }
+    }
+
+    private List<GenericStack> emissions(KeyCounter[] totals) {
         // Reconstruct a disposable one-copy input table and let the original pattern emit
         // its sparse order. Scaling the emitted amounts also preserves duplicate slots.
         var single = new KeyCounter[totals.length];
@@ -46,21 +120,29 @@ public final class ECOProcessingExecutionPattern implements IPatternDetails, ECO
             single[i] = new KeyCounter();
             for (var entry : totals[i]) {
                 long multiplier = inputScaling.multiplier(entry.getKey(), copies);
-                if (entry.getLongValue() % multiplier != 0) throw new IllegalArgumentException("Invalid scaled inputs");
+                if (entry.getLongValue() % multiplier != 0) {
+                    throw new IllegalArgumentException("Invalid scaled inputs");
+                }
                 single[i].add(entry.getKey(), entry.getLongValue() / multiplier);
             }
         }
         // Validate the entire emission before the first physical insertion.
-        var emissions = new java.util.ArrayList<GenericStack>();
+        var emissions = new ArrayList<GenericStack>();
         original.pushInputsToExternalInventory(single,
                 (key, amount) -> emissions.add(new GenericStack(key,
                         Math.multiplyExact(amount, inputScaling.multiplier(key, copies)))));
         var expected = new KeyCounter();
-        for (var counter : totals) expected.addAll(counter);
-        for (var entry : emissions) expected.remove(entry.what(), entry.amount());
+        for (var counter : totals) {
+            expected.addAll(counter);
+        }
+        for (var entry : emissions) {
+            expected.remove(entry.what(), entry.amount());
+        }
         expected.removeZeros();
-        if (!expected.isEmpty()) throw new IllegalArgumentException("Pattern did not emit the complete batch");
-        for (var entry : emissions) sink.pushInput(entry.what(), entry.amount());
+        if (!expected.isEmpty()) {
+            throw new IllegalArgumentException("Pattern did not emit the complete batch");
+        }
+        return emissions;
     }
     @Override public boolean equals(Object other) {
         if (other instanceof ECOProcessingExecutionPattern p) {
